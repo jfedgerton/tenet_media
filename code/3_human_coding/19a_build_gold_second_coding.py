@@ -1,5 +1,5 @@
 ###############################################################################
-# 20_build_gold_second_coding.py -- gold set by student-pair blind second coding (decided Dec 3, 2026).
+# 19a_build_gold_second_coding.py -- gold set by student-pair blind second coding (decided Dec 3, 2026).
 # PI: Jared Edgerton, PSU. Seed 123.
 #
 # Design
@@ -13,11 +13,11 @@
 #   All other rows (Jared batches B, C, D and the students' week_02-05 rows) are put on hold.
 #   Students see a hints column (admin/coding_hints.py). Week-1 codes are never shown.
 #
-# Usage: python3 20_build_gold_second_coding.py <podcast_analysis_root> <out_dir>
+# Usage: python3 19a_build_gold_second_coding.py <podcast_analysis_root> <out_dir>
 # Writes to <out_dir> only (refuses a path inside coder_materials):
 #   <student>/gold_01_due_2026-12-14.xlsx, _admin/assignment_master_v3.csv, _admin/build_log.txt
 # Release (moving files into coder_materials) is a separate step, run after approval.
-# Test: tests/test_20_gold_second_coding.py
+# Test: tests/test_19a_gold_second_coding.py
 ###############################################################################
 import sys, os
 if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")

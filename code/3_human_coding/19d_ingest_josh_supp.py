@@ -1,8 +1,8 @@
 ###############################################################################
-# 23_ingest_josh_supp.py -- turn Josh's on-hold coding into a supplementary development set and build
+# 19d_ingest_josh_supp.py -- turn Josh's on-hold coding into a supplementary development set and build
 # Jared's blind double-coding file (decided Dec 3, 2026). PI: Jared Edgerton, PSU. Seed 123.
 #
-# Inputs (all in coder_materials/Josh/_on_hold/, moved there by step 21):
+# Inputs (all in coder_materials/Josh/_on_hold/, moved there by step 19b):
 #   week_02_OFFLINE.xlsx.xlsx   Josh's offline coding of his released week_02 (filename as uploaded)
 #   week_02/03/04_due_*.xlsx    the released files holding his 94 rows carried from the OLD partial
 # Rules
@@ -21,8 +21,8 @@
 #   coder_review/_admin/josh_supp_codes_v1.csv         Josh's effective codes (admin only; never shown to Jared)
 #   coder_review/_admin/josh_supp_inputs_v1.sha256     checksums of every input file
 #   coder_review/Jared/jared_SUPP_josh_double_code.xlsx Jared's blind file
-# Usage: python3 23_ingest_josh_supp.py <podcast_analysis_root>
-# Test: tests/test_23_ingest_josh_supp.py
+# Usage: python3 19d_ingest_josh_supp.py <podcast_analysis_root>
+# Test: tests/test_19d_ingest_josh_supp.py
 ###############################################################################
 import sys, os, hashlib
 if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")

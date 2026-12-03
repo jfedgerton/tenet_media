@@ -51,7 +51,9 @@ if want 3; then echo "== 3_human_coding =="
   echo "  # 17 and 18 run in the Dropbox podcast_analysis folder (coder files live there):"
   echo "  python code/3_human_coding/17_build_adjudication.py <podcast_analysis>"
   echo "  python code/3_human_coding/18_icr_report.py <podcast_analysis>"
-  planned 19_lock_gold
+  echo "  [Dec 3, already run; outputs locked] 19a_build_gold_second_coding 19b_release_gold 19c_lock_gold_split 19d_ingest_josh_supp"
+  echo "    re-check: python code/3_human_coding/19a_build_gold_second_coding.py <copy of inputs> <tmp out>  (must match released files)"
+  planned 19e_lock_gold
 fi
 
 if want 4; then echo "== 4_classify (Roar GPU) =="

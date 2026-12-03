@@ -1,8 +1,8 @@
-# Test for 23_ingest_josh_supp.py on a synthetic tree. Run: python3 tests/test_23_ingest_josh_supp.py
+# Test for 19d_ingest_josh_supp.py on a synthetic tree. Run: python3 tests/test_19d_ingest_josh_supp.py
 import os, sys, subprocess, tempfile, shutil
 import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "code", "3_human_coding", "23_ingest_josh_supp.py")
+SCRIPT = os.path.join(HERE, "..", "code", "3_human_coding", "19d_ingest_josh_supp.py")
 WEEKS = ["week_02_due_2026-12-04.xlsx", "week_03_due_2026-12-11.xlsx", "week_04_due_2026-12-18.xlsx"]
 COLS = ["coder", "row_id", "stratum", "show", "date", "prev_sentence", "sentence", "next_sentence", "stance_russia",
         "stance_ukraine", "historical", "uncodable", "confidence", "notes", "kw_russia", "kw_ukraine", "filename", "sentence_id", "uid"]

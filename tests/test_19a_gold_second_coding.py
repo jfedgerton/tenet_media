@@ -1,10 +1,10 @@
-# Test for 20_build_gold_second_coding.py on a synthetic tree (seed 123).
-# Run: python3 tests/test_20_gold_second_coding.py
+# Test for 19a_build_gold_second_coding.py on a synthetic tree (seed 123).
+# Run: python3 tests/test_19a_gold_second_coding.py
 import os, sys, subprocess, tempfile, shutil
 import numpy as np, pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "code", "3_human_coding", "20_build_gold_second_coding.py")
+SCRIPT = os.path.join(HERE, "..", "code", "3_human_coding", "19a_build_gold_second_coding.py")
 rng = np.random.default_rng(123)
 S = ["Emily", "Josh", "Pam"]
 W1 = {"Emily": "coder_materials/Emily/week_01_SUBMITTED_by_Emily (1).xlsx",

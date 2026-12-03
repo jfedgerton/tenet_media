@@ -1,8 +1,8 @@
-# Test for 22_lock_gold_split.py on a synthetic tree. Run: python3 tests/test_22_lock_gold_split.py
+# Test for 19c_lock_gold_split.py on a synthetic tree. Run: python3 tests/test_19c_lock_gold_split.py
 import os, sys, subprocess, tempfile, shutil
 import numpy as np, pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "code", "3_human_coding", "22_lock_gold_split.py")
+SCRIPT = os.path.join(HERE, "..", "code", "3_human_coding", "19c_lock_gold_split.py")
 rng = np.random.default_rng(123)
 W1 = ["coder_materials/Emily/week_01_SUBMITTED_by_Emily (1).xlsx", "coder_materials/Josh/week_01_due_2026-10-02-2.xlsx",
       "coder_materials/Pam/week_01_due_2026-10-02.xlsx"]

@@ -1,0 +1,10 @@
+# Environment for the human-coding steps (code/3_human_coding/15-19e, admin/), recorded Dec 3, 2026.
+# Steps 17-19e were run in the Claude desktop Linux VM against the Dropbox podcast_analysis folder:
+python==3.10.12        # Linux aarch64, glibc 2.35
+numpy==2.2.6
+pandas==2.3.3
+openpyxl==3.1.5
+# Tests also pass in the cloud workspace with python 3.13.18, numpy 2.5.3, pandas 3.0.5, openpyxl 3.1.5.
+# Step 18's alpha was cross-checked against the `krippendorff` package (tests only; not needed to run).
+# Re-check recipe: re-running 19a and 19c on copies of their inputs reproduced master v3, the three gold
+# workbooks (cell contents) and gold_split_v1.csv (byte for byte) on Dec 3.

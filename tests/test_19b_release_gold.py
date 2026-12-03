@@ -1,8 +1,8 @@
-# Test for 21_release_gold.py on a synthetic tree. Run: python3 tests/test_21_release_gold.py
+# Test for 19b_release_gold.py on a synthetic tree. Run: python3 tests/test_19b_release_gold.py
 import os, sys, subprocess, tempfile, shutil, glob, hashlib
 import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.abspath(os.path.join(HERE, "..", "code", "3_human_coding", "21_release_gold.py"))
+SCRIPT = os.path.abspath(os.path.join(HERE, "..", "code", "3_human_coding", "19b_release_gold.py"))
 S = ["Emily", "Josh", "Pam"]
 GOLD = "gold_01_due_2026-12-14.xlsx"
 HOLD = ["week_02_due_2026-12-04.xlsx", "week_03_due_2026-12-11.xlsx", "week_04_due_2026-12-18.xlsx", "week_05_due_2027-01-08.xlsx"]
@@ -69,7 +69,7 @@ shutil.rmtree(R)
 R, ST = build()
 inject = ("import shutil, runpy, sys\n_c = shutil.copyfileobj; n = [0]\n"
           "def boom(a, b, *k):\n    n[0] += 1\n    if n[0] == 2: raise OSError('injected')\n    return _c(a, b, *k)\n"
-          f"shutil.copyfileobj = boom\nsys.argv = ['21', {R!r}, {ST!r}, '--go']\nrunpy.run_path({SCRIPT!r}, run_name='__main__')\n")
+          f"shutil.copyfileobj = boom\nsys.argv = ['19b', {R!r}, {ST!r}, '--go']\nrunpy.run_path({SCRIPT!r}, run_name='__main__')\n")
 p = subprocess.run([sys.executable, "-c", inject], capture_output=True, text=True); assert p.returncode != 0 and "injected" in p.stderr
 log = open(f"{R}/{LOG}").read(); assert log.count("PLAN ") == 19 and "ALL ACTIONS OK" not in log
 ndone = sum(l.startswith(("MOVE", "COPY")) for l in log.splitlines()); assert 0 < ndone < 19, ndone

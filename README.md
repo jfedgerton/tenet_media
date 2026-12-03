@@ -17,10 +17,12 @@ The analyses use **human + machine stance labeling on the Russia/Ukraine topics*
 off-the-shelf sentiment model:
 
 1. **Topics.** BERTopic locates the Russia/Ukraine topics BY KEYWORD. Topic IDs change on every refit, so the old hardcoded {78, 79} no longer applies. Documents are built at 1, 3, and 5 sentences (main = 1-sentence; 3/5 = appendix).
-2. **Human coding.** 8,000 one-sentence documents (union of Russia/Ukraine topic sentences,
-   hard negatives, pre/post non-union draws, and 1,000 placebo-entity sentences) are
-   double-coded for *stance toward each target* (codebook v2.6; placebo v1.3) and
-   adjudicated to a gold set.
+2. **Human coding.** From 8,000 sampled one-sentence documents (union of Russia/Ukraine topic
+   sentences, hard negatives, pre/post non-union draws, 1,000 placebo-entity sentences), the
+   1,856 Week-1 sentences are the **gold set**: each double-coded (student pairs, or Jared + a
+   student), adjudicated by Jared, codebook v2.6. Gold is split into 400 development and 1,456
+   sealed rows (19c). Design decisions and open issues: `docs/review_fable_design_dec03.md`.
+   Other rows are on hold.
 3. **Machine labeling (two-stage).** A relevance gate (mentioned vs. unmentioned) is
    trained on the gold set and run over the full one-sentence corpus; a 4-class stance
    model (positive / negative / neutral / unmentioned, per target) then labels the
@@ -41,7 +43,7 @@ ordinal. **Combined** = Russia − Ukraine (anti-Ukraine ≈ pro-Russia). The ea
 Every active script has a unique two-digit number (01–49) in run order. Stages are folders.
 `code/slurm/` holds the Roar job files (named for the step they run). Superseded and
 exploratory code is in `archive/` (see `archive/README.md`; old → new names in
-`archive/RENAMES.md`). Status as of 2026-11-23: **done** = has run on Roar and its output
+`archive/RENAMES.md`). Status as of 2026-12-03: **done** = has run on Roar and its output
 exists; **re-run** = built and run on the earlier labels, must re-run once step 24 exists;
 **planned** = placeholder that raises an error.
 
@@ -66,10 +68,15 @@ exists; **re-run** = built and run on the earlier labels, must re-run once step 
 | 14 | `14_assign_placebo.py` | Placebo assignment (Oct 9) | done; superseded by 15 |
 | 15 | `15_rebuild_reduced_design.py` | Reduced 8,000-sentence design; every sentence = Jared + 1 student. Test: `tests/test_15_rebuild_reduced_design.py` | done (Nov 23); audited Nov 23 |
 | 16 | `16_release_reduced_design.py` | One-time release of 15's files to coder Dropbox folders | done (Nov 30 schedule) |
-| — | `admin/carryover_old_partial.py` | One-time admin step after 16: copies a student's codes from an old week_02 coded offline into their new files (rows still assigned to them), flags v2.6 rechecks; refuses if the student has started. Test: `tests/test_carryover_extra_pairs.py` | ready Nov 23; awaiting Josh's file |
+| — | `admin/carryover_old_partial.py` | One-time admin step after 16: copies a student's codes from an old week_02 coded offline into their new files (rows still assigned to them), flags v2.6 rechecks; refuses if the student has started. Test: `tests/test_carryover_extra_pairs.py` | applied Nov 23 |
 | 17 | `17_build_adjudication.py` | Raw codes from every file; auto-accepts agreements; blind A/B adjudication sheet with rule dropdown; Jon's 200-row audit sample when complete. Test: `tests/test_17_18_adjudication_icr.py` | built Nov 23; GPT audit pending |
 | 18 | `18_icr_report.py` | Nominal Krippendorff's α from raw codes (bootstrap 95% CI), by target, stratum and pair; per-class agreement; gate α | built Nov 23; GPT audit pending |
-| 19 | `19_lock_gold.py` | Freeze adjudicated gold set + confusion matrices | planned |
+| — | `admin/coding_hints.py` | Deterministic keyword hints that name a codebook rule, never a code (used by 19a). Reference list: `docs/coding_hints_reference.md` (v2 installed Dec 3) | done Dec 3 |
+| 19a | `19a_build_gold_second_coding.py` | Gold set = Week-1 rows. Gives each of the 1,555 single-coded batch-A rows Jared did not code to a different student (never the Week-1 coder or holder), balanced, files shuffled; writes master v3 + staged gold files with hints. Test: `tests/test_19a_gold_second_coding.py` | done Dec 3; GPT audit E fixed; re-run reproduces released files exactly |
+| 19b | `19b_release_gold.py` | One-time release of 19a's files (moves week_02-05 to `_on_hold/`); plan log, exclusive creates, `--resume`. Test: `tests/test_19b_release_gold.py` | done Dec 3 |
+| 19c | `19c_lock_gold_split.py` | Locks 400 dev / 1,456 sealed rows of the 1,856 gold rows (stratum × period, seed 123); sealed = LLM test fold + DSL human sample; `p_sealed` per row. Checksum in `docs/gold_split_lock.md`. Test: `tests/test_19c_lock_gold_split.py` | done Dec 3; re-run reproduces the split byte for byte |
+| 19d | `19d_ingest_josh_supp.py` | Josh's offline week_02 coding + 94 carried rows → 274-row supplementary development set (outside the split; never sealed or DSL); Jared's blind double-coding file. Test: `tests/test_19d_ingest_josh_supp.py` | done Dec 3 |
+| 19e | `19e_lock_gold.py` | Freeze adjudicated gold set + confusion matrices | planned |
 | **4_classify** | | | |
 | 20 | `20_gate_train.py` | Train relevance gate on gold (seed 123) | planned |
 | 21 | `21_gate_infer.py` | Gate over full one-sentence corpus | planned |
@@ -125,8 +132,8 @@ human coding, in Dropbox (`podcast_analysis/coder_materials`, `coder_review`). S
 local stage (5, 6 or 7). Cluster stages 1, 2 and 4 are always print-only. Submit those by hand
 in order and wait for each job, because `sbatch` returns before a job finishes. Planned steps
 are skipped. Every slurm file uses `$COLLAB` if it is set. The R layer runs with `module load r`
-on Roar or locally. Seed 123 throughout. Test of step 15:
-`python3 tests/test_15_rebuild_reduced_design.py` (about 30 seconds, fake data).
+on Roar or locally. Seed 123 throughout. Tests (fake data, seconds to a few minutes each):
+`for f in tests/test_*.py; do python3 $f || break; done`.
 
 Known gaps
 - Steps 25–49 cannot run until step 24 exists. The old `data/corpus_with_topics.parquet` is from
@@ -135,6 +142,7 @@ Known gaps
 - Many analysis scripts still hard-code `/storage/...` paths (to be moved to `$COLLAB`).
   `#SBATCH --output` log paths cannot use variables and stay hard-coded.
 - 01/02 slurm logs point at `/scratch` from the 2025 collection run.
-- Environments are listed in `config/` but not pinned.
+- Analysis environments are listed in `config/` but not pinned. The human-coding steps (15-19e, admin/)
+  are pinned in `config/env_human_coding.txt`.
 
 PI: Jared Edgerton (PSU).

@@ -1,5 +1,5 @@
 ###############################################################################
-# 22_lock_gold_split.py -- lock the development / sealed split of the gold set (decided Dec 3, 2026).
+# 19c_lock_gold_split.py -- lock the development / sealed split of the gold set (decided Dec 3, 2026).
 # PI: Jared Edgerton, PSU. Seed 123. Run ONCE; refuses to overwrite an existing split.
 #
 # Gold = the 1,762 batch-A rows + the 94 Week-1 student-student rows (assignment_master_v2.csv).
@@ -11,9 +11,9 @@
 # Inclusion probability of a row in the sealed fold = (cell size - dev in cell) / cell size, written
 # per row so DSL weights can use it.
 #
-# Usage: python3 22_lock_gold_split.py <podcast_analysis_root>
+# Usage: python3 19c_lock_gold_split.py <podcast_analysis_root>
 # Writes coder_review/_admin/gold_split_v1.csv and gold_split_v1.sha256 (never inside coder_materials).
-# Test: tests/test_22_lock_gold_split.py
+# Test: tests/test_19c_lock_gold_split.py
 ###############################################################################
 import sys, os, hashlib
 if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")

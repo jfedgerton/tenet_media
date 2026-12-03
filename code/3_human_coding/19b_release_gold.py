@@ -1,5 +1,5 @@
 ###############################################################################
-# 21_release_gold.py -- release the Dec 3 gold files to the students (ran once on Dec 3, 2026;
+# 19b_release_gold.py -- release the Dec 3 gold files to the students (ran once on Dec 3, 2026;
 # log: coder_review/_admin/release_log_gold_dec.txt). Hardened after GPT audit E (Dec 3).
 # 1. Moves each student's week_02-05 files to coder_materials/<student>/_on_hold/ (codes already in
 #    them, e.g. Josh's 94 carried rows, are kept as is and logged).
@@ -10,8 +10,8 @@
 # acting; every destination is created exclusively (never overwritten, even if it appears after the
 # check); md5 checked after each action and appended to the log at once; --resume re-verifies actions
 # already logged as done and continues from there.
-# Usage: python3 21_release_gold.py <root> <staging_dir> [--go] [--resume]   (dry run without --go)
-# Test: tests/test_21_release_gold.py
+# Usage: python3 19b_release_gold.py <root> <staging_dir> [--go] [--resume]   (dry run without --go)
+# Test: tests/test_19b_release_gold.py
 ###############################################################################
 import sys, os, shutil, glob, hashlib, datetime
 if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")
