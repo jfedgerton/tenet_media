@@ -1,4 +1,4 @@
-# GPT audit E: gold second coding (step 20), release (step 21) and coding hints, commit 8f7648a
+# GPT audit E: gold second coding (step 20), release (step 21), coding hints, and gold split lock (step 22), commit a12382d
 
 Everything you need is in this file. The code is pasted at the bottom.
 
@@ -13,12 +13,14 @@ Human stance coding of podcast sentences (stance toward Russia and toward Ukrain
 5. Students see prev_sentence, sentence, next_sentence, a hints column and the usual metadata. They never see the Week-1 code, who coded it, or Jared's codes. Code cells are blank with the same dropdowns as earlier files.
 6. Master v3 = v2 plus columns v2_coder2 and phase. Reassigned rows get coder2 = new student, status SS_gold, jared_batch blank. phase = gold for batch A and SS_done rows, on_hold otherwise.
 7. Hints are deterministic keyword rules. Each hint names a codebook rule and never a stance code. The LLM coder will not see hints.
+9. Step 22: gold = batch A + SS_done rows (1,856). Cells = stratum x period (post if date >= 2023-10-01). 400 dev rows allocated to cells in proportion to cell size (largest remainder), SRS within cell (seed 123, sorted cells and ids). All other gold rows are sealed: they are the LLM test fold AND the human-labeled sample for design-based supervised learning (DSL). p_sealed per row = (cell size - dev in cell) / cell size. The script must refuse to overwrite an existing split.
 8. Step 21 is dry run by default. With --go it moves the students' week_02-05 files to coder_materials/<student>/_on_hold/ (codes already in them are kept; Josh has 94 carried codes), copies the gold files, the hints reference list and master v3, checks md5 after each action, never overwrites, and writes a log. It validates every input before any action.
 
 ## Already verified
 - Synthetic test (tests/test_20_gold_second_coding.py) passes. It checks no row goes to its Week-1 coder or a Week-1 holder, Jared's rows are not re-sent, balance within 3, master v3 matches the files, phase counts, blank code cells, identical output on a second run, and that a partial Jared row and an output path inside coder_materials both fail.
 - Real run (staging only): 1,555 rows; Emily 519, Josh 518, Pam 518; by stratum 52-54 hard negative, 260-262 non-union, 204-205 union per student; 2 forced rows. Step 21 dry run lists 19 actions as expected.
-- Step 21 has no synthetic test yet.
+- Step 21 has no synthetic test yet. It was ALREADY RUN for real on Dec 3 (19 actions, md5 verified after each). Students now hold the gold files. So for 20/21, report anything that requires patching the released files or master v3, and anything in 21's logic that would have been unsafe.
+- Step 22 (locks a 400 dev / 1,456 sealed split of the 1,856 gold rows) was ALREADY RUN on Dec 3. Test tests/test_22_lock_gold_split.py passes (counts, proportional allocation within rounding, p_sealed equals the realized share per cell, refuses to re-draw, identical sha256 in a fresh tree). Real allocation (dev/sealed): hard_negative post 18/67, pre 22/78; nonunion_random post 105/383, pre 98/356; union post 33/119, pre 124/453.
 
 ## Please check
 - Does 20 implement 1-6 exactly? Can any row reach a student who already saw it, or two students, or nobody? Can anything in the student file reveal the Week-1 code or coder (column, order, formatting)?
@@ -26,6 +28,7 @@ Human stance coding of podcast sentences (stance toward Russia and toward Ukrain
 - Hints (coding_hints.py): any rule that effectively tells the coder a code? Regex bugs (word boundaries, the TOPIC list with `\bun\b` inside rx, which already adds boundaries)?
 - Step 21: can a mid-run failure leave a half release? Can it overwrite or lose a student's work? Is the "codes kept" path safe for Josh's carried rows?
 - The test: is it independent of the code? Name one concrete mutation of 20 it would miss.
+- Step 22: is the allocation and draw correct and reproducible? Is p_sealed the right within-cell inclusion probability for DSL weights, given rows were first drawn into the 8,000-row sample and into Week 1 by earlier steps? Can the dev fold leak into the sealed fold or vice versa?
 
 Report concrete bugs with file and line references first. List lower-priority suggestions separately. Do not propose new features or methods beyond what is needed to fix a bug.
 
@@ -474,4 +477,125 @@ root2 = tempfile.mkdtemp(); build(root2, partial=True)
 p = run(root2, os.path.join(root2, "coder_review/s")); assert p.returncode != 0 and "only one target" in p.stderr
 shutil.rmtree(root); shutil.rmtree(root2)
 print("ALL OK")
+```
+
+### `code/3_human_coding/22_lock_gold_split.py`
+```python
+###############################################################################
+# 22_lock_gold_split.py -- lock the development / sealed split of the gold set (decided Dec 3, 2026).
+# PI: Jared Edgerton, PSU. Seed 123. Run ONCE; refuses to overwrite an existing split.
+#
+# Gold = the 1,762 batch-A rows + the 94 Week-1 student-student rows (assignment_master_v2.csv).
+# Cells = stratum x period (period: post if date >= 2023-10-01, the step-15 cut). 400 development rows
+# are allocated to cells in proportion to cell size (largest remainder) and drawn by simple random
+# sampling within cell. All other gold rows are SEALED: no model, prompt or person designing the
+# LLM labeler may look at them until the single pre-registered test run. Sealed rows are both the
+# LLM test fold and the human-labeled random sample for the DSL correction.
+# Inclusion probability of a row in the sealed fold = (cell size - dev in cell) / cell size, written
+# per row so DSL weights can use it.
+#
+# Usage: python3 22_lock_gold_split.py <podcast_analysis_root>
+# Writes coder_review/_admin/gold_split_v1.csv and gold_split_v1.sha256 (never inside coder_materials).
+# Test: tests/test_22_lock_gold_split.py
+###############################################################################
+import sys, os, hashlib
+import numpy as np, pandas as pd
+
+ROOT = sys.argv[1]
+SEED, N_DEV = 123, 400
+CUT = pd.Timestamp("2023-10-01")
+WEEK1 = ["coder_materials/Emily/week_01_SUBMITTED_by_Emily (1).xlsx",
+         "coder_materials/Josh/week_01_due_2026-10-02-2.xlsx",
+         "coder_materials/Pam/week_01_due_2026-10-02.xlsx"]
+OUT = os.path.join(ROOT, "coder_review", "_admin", "gold_split_v1.csv")
+SHA = OUT.replace(".csv", ".sha256")
+assert not os.path.exists(OUT) and not os.path.exists(SHA), "split already locked; never re-draw it"
+rng = np.random.default_rng(SEED)
+
+# ---- 1. gold rows + stratum/date --------------------------------------------------
+M = pd.read_csv(os.path.join(ROOT, "coder_review/_admin/assignment_master_v2.csv"), dtype=str, keep_default_na=False)
+gold = M[(M.jared_batch == "A") | (M.status == "SS_done")].row_id
+assert len(gold) == 1856 and gold.is_unique, len(gold)
+W = pd.concat([pd.read_excel(os.path.join(ROOT, f), sheet_name="main")[["row_id", "stratum", "date"]] for f in WEEK1])
+W = W.drop_duplicates("row_id").set_index("row_id")
+assert set(gold) <= set(W.index), "gold row missing from Week-1 files"
+G = W.loc[list(gold)].reset_index()
+G["date"] = pd.to_datetime(G.date)
+assert G.date.notna().all(), "missing date"
+G["period"] = np.where(G.date >= CUT, "post", "pre")
+G["cell"] = G.stratum + "|" + G.period
+print("[1] gold rows by cell:\n" + G.cell.value_counts().sort_index().to_string())
+
+# ---- 2. proportional allocation (largest remainder) --------------------------------
+size = G.cell.value_counts().sort_index()
+raw = size / size.sum() * N_DEV
+alloc = np.floor(raw).astype(int)
+rem = (raw - alloc).sort_values(ascending=False, kind="mergesort")
+for c in rem.index[: N_DEV - alloc.sum()]: alloc[c] += 1
+assert alloc.sum() == N_DEV and (alloc <= size).all()
+
+# ---- 3. draw within cell -------------------------------------------------------------
+dev = set()
+for c in size.index:                                     # sorted cell order, sorted ids -> reproducible
+    ids = sorted(G.row_id[G.cell == c])
+    dev |= set(rng.choice(ids, alloc[c], replace=False))
+G["fold"] = np.where(G.row_id.isin(dev), "dev", "sealed")
+G["p_sealed"] = G.cell.map((size - alloc) / size)
+assert (G.fold == "dev").sum() == N_DEV and (G.fold == "sealed").sum() == 1856 - N_DEV
+tab = pd.crosstab(G.cell, G.fold)
+print("[3] allocation:\n" + tab.to_string())
+
+# ---- 4. write + checksum --------------------------------------------------------------
+out = G.sort_values("row_id")[["row_id", "stratum", "period", "fold", "p_sealed"]]
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
+out.to_csv(OUT, index=False)
+h = hashlib.sha256(open(OUT, "rb").read()).hexdigest()
+open(SHA, "w").write(f"{h}  gold_split_v1.csv\n")
+print(f"[4] wrote {OUT}\n    sha256 {h}")
+```
+
+### `tests/test_22_lock_gold_split.py`
+```python
+# Test for 22_lock_gold_split.py on a synthetic tree. Run: python3 tests/test_22_lock_gold_split.py
+import os, sys, subprocess, tempfile, shutil
+import numpy as np, pandas as pd
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "..", "code", "3_human_coding", "22_lock_gold_split.py")
+rng = np.random.default_rng(123)
+W1 = ["coder_materials/Emily/week_01_SUBMITTED_by_Emily (1).xlsx", "coder_materials/Josh/week_01_due_2026-10-02-2.xlsx",
+      "coder_materials/Pam/week_01_due_2026-10-02.xlsx"]
+
+def build(root):
+    ids = [f"rc_{i:04d}" for i in range(2000)]
+    strat = rng.choice(["union", "hard_negative", "nonunion_random"], 2000, p=[.4, .1, .5])
+    dates = np.where(rng.random(2000) < .5, "2023-01-15", "2024-03-01")
+    base = pd.DataFrame({"row_id": ids, "stratum": strat, "date": dates, "sentence": "x"})
+    for k, f in enumerate(W1):
+        os.makedirs(os.path.dirname(os.path.join(root, f)), exist_ok=True)
+        base.iloc[k::3].to_excel(os.path.join(root, f), sheet_name="main", index=False)
+    M = pd.DataFrame({"row_id": ids, "status": ["SJ_week1"] * 1762 + ["SS_done"] * 94 + ["SJ_new"] * 144,
+                      "jared_batch": ["A"] * 1762 + [""] * 94 + ["C"] * 144})
+    os.makedirs(os.path.join(root, "coder_review/_admin"), exist_ok=True)
+    M.to_csv(os.path.join(root, "coder_review/_admin/assignment_master_v2.csv"), index=False)
+    return base
+
+root = tempfile.mkdtemp(); base = build(root)
+p = subprocess.run([sys.executable, SCRIPT, root], capture_output=True, text=True); assert p.returncode == 0, p.stderr
+S = pd.read_csv(os.path.join(root, "coder_review/_admin/gold_split_v1.csv"))
+assert len(S) == 1856 and (S.fold == "dev").sum() == 400 and not S.row_id.isin([f"rc_{i:04d}" for i in range(1856, 2000)]).any()
+cell = S.stratum + "|" + S.period
+share = S[S.fold == "dev"].groupby(cell[S.fold == "dev"]).size() / cell.value_counts()
+assert (abs(share - 400 / 1856) < 0.02).all(), share                     # proportional within rounding
+pr = S.groupby(cell).apply(lambda d: (d.fold == "sealed").mean())
+assert np.allclose(pr.sort_index().values, S.groupby(cell).p_sealed.first().sort_index().values)
+# refuses to re-draw
+p2 = subprocess.run([sys.executable, SCRIPT, root], capture_output=True, text=True); assert p2.returncode != 0 and "never re-draw" in p2.stderr
+# reproducible in a fresh tree with the same inputs
+root2 = tempfile.mkdtemp()
+shutil.copytree(os.path.join(root, "coder_materials"), os.path.join(root2, "coder_materials"))
+os.makedirs(os.path.join(root2, "coder_review/_admin"))
+shutil.copy(os.path.join(root, "coder_review/_admin/assignment_master_v2.csv"), os.path.join(root2, "coder_review/_admin/"))
+assert subprocess.run([sys.executable, SCRIPT, root2], capture_output=True).returncode == 0
+assert open(os.path.join(root, "coder_review/_admin/gold_split_v1.sha256")).read() == open(os.path.join(root2, "coder_review/_admin/gold_split_v1.sha256")).read()
+shutil.rmtree(root); shutil.rmtree(root2); print("ALL OK")
 ```
