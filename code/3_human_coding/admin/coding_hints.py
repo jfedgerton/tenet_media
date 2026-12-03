@@ -3,7 +3,8 @@
 #
 # Each hint points to a CODEBOOK RULE; no hint ever suggests a code. Hints come only from fixed
 # keyword rules below (no model), so every coder sees the identical hint for the same sentence.
-# Reference list: coder_materials/coding_hints_reference.md (one row per hint code).
+# Reference list: docs/coding_hints_reference.md -> coder_materials/ at release (one row per hint code).
+# The LLM labeler does NOT get hints (decided Dec 3): shared wrong cues would inflate LLM-vs-gold agreement.
 #
 #   python3 coding_hints.py <podcast_analysis_root> --dry-run      sample + coverage, writes nothing
 #   (writing the hints column into coder files is done by the gold release script, not here)
@@ -38,33 +39,35 @@ PRE2014 = re.compile(r"\bsoviet\w*|\bussr\b|cold war|\byalta\b|\bstalin\w*|\blen
 def found(pat, text):
     return sorted({m.group(0).lower() for m in pat.finditer(str(text or ""))})
 
+CODES = ["NAMED-RU", "NAMED-UA", "RU-NEIGHBORS-ONLY", "UA-NEIGHBORS-ONLY", "IMPLIED", "COLLUSION", "PLACE",
+         "SOVIET", "QUESTION", "AID/MONEY", "CORRUPTION", "TOPIC-ONLY", "TERRITORY", "PRE-2014?"]
+
 def hints(prev, sent, nxt):
-    """Return a list of hint strings for one row. Hints name a rule, never a code."""
+    """Return a list of short hint codes for one row (matched words in parentheses).
+    Each code is one row of the reference list; a code names a rule, never a stance code."""
     s = str(sent or ""); ctx = f"{prev or ''} {nxt or ''}"
     out = []
     ru, ua = found(RU, s), found(UA, s)
-    if ru: out.append(f"TARGET NAMED Russia ({', '.join(ru[:3])}) -> named floor, Rule A")
-    if ua: out.append(f"TARGET NAMED Ukraine ({', '.join(ua[:3])}) -> named floor, Rule A")
-    if not ru and found(RU, ctx): out.append("Russia ONLY IN NEIGHBORS -> Rule A (v2.6): neighbors never supply the target")
-    if not ua and found(UA, ctx): out.append("Ukraine ONLY IN NEIGHBORS -> Rule A (v2.6): neighbors never supply the target")
+    if ru: out.append(f"NAMED-RU ({', '.join(ru[:3])})")
+    if ua: out.append(f"NAMED-UA ({', '.join(ua[:3])})")
+    if not ru and found(RU, ctx): out.append("RU-NEIGHBORS-ONLY")
+    if not ua and found(UA, ctx): out.append("UA-NEIGHBORS-ONLY")
     imp = found(IMPLIED, s)
-    if imp: out.append(f"IMPLIED TRIGGER ({', '.join(imp[:3])}) -> Rule A trigger list; note it, confidence med")
+    if imp: out.append(f"IMPLIED ({', '.join(imp[:3])})")
     col = found(COLLUSION, s)
-    if col: out.append(f"COLLUSION TERM ({', '.join(col[:3])}) -> s.1d (check the exception)")
+    if col: out.append(f"COLLUSION ({', '.join(col[:3])})")
     pl = found(PLACE, s)
-    if pl: out.append(f"PLACE / COINCIDENCE ({', '.join(pl[:2])}) -> v2.6 place-name rule; Wagner Group counts, the composer does not")
-    if found(SOVIET, s) and "soviet union" not in s.lower():
-        out.append("SOVIET reference -> counts as Russia only if the Soviet Union is the actor (Rule A, historical); 'Soviet-era/-style' adjectives do not")
-    if s.strip().endswith("?"): out.append("QUESTION -> Rule D (valence only with strong valued language or a s.1b device)")
-    if (ua or found(WAR, s) or found(re.compile(r"aid package", re.I), s)) and found(MONEY, s):
-        out.append("AID / MONEY + Ukraine -> check the stop-aid / money-pit device, s.1b (in this sentence only)")
+    if pl: out.append(f"PLACE ({', '.join(pl[:2])})")
+    if found(SOVIET, s) and "soviet union" not in s.lower(): out.append("SOVIET")
+    if s.strip().endswith("?"): out.append("QUESTION")
+    if (ua or found(WAR, s) or found(re.compile(r"aid package", re.I), s)) and found(MONEY, s): out.append("AID/MONEY")
     cor = found(CORRUPT, s)
-    if cor and (ua or "burisma" in cor): out.append(f"CORRUPTION + Ukraine ({', '.join(cor[:2])}) -> corruption-entanglement, s.1c")
-    if not ru and not ua and not imp and found(TOPIC, s):
-        out.append(f"TOPIC ONLY ({', '.join(found(TOPIC, s)[:2])}) -> Rule A (v2.6): a topic alone does not imply a target")
-    if ua and found(TERRITORY, s): out.append("TERRITORY -> names Ukraine; Rule C for territorial facts")
+    if cor and (ua or "burisma" in cor): out.append(f"CORRUPTION ({', '.join(cor[:2])})")
+    if not ru and not ua and not imp and found(TOPIC, s): out.append(f"TOPIC-ONLY ({', '.join(found(TOPIC, s)[:2])})")
+    if ua and found(TERRITORY, s): out.append("TERRITORY")
     pre = found(PRE2014, s)
-    if pre: out.append(f"PRE-2014? ({', '.join(pre[:2])}) -> check the historical flag, s.2")
+    if pre: out.append(f"PRE-2014? ({', '.join(pre[:2])})")
+    assert all(h.split(" (")[0] in CODES for h in out), out
     return out
 
 if __name__ == "__main__":
@@ -77,7 +80,7 @@ if __name__ == "__main__":
     d["hints"] = [" | ".join(hints(p, s, n)) for p, s, n in zip(d.prev_sentence, d.sentence, d.next_sentence)]
     print(f"rows {len(d)}; rows with >=1 hint {int((d.hints != '').sum())} ({(d.hints != '').mean():.0%}); by stratum:")
     print(d.assign(h=d.hints != "").groupby("stratum").h.mean().round(2).to_string())
-    codes = pd.Series([h.split(" (")[0].split(" ->")[0] for hs in d.hints for h in hs.split(" | ") if h])
+    codes = pd.Series([h.split(" (")[0] for hs in d.hints for h in hs.split(" | ") if h])
     print("\nhint counts:\n" + codes.value_counts().to_string())
     print("\n== rows from the Dec batch reviews (known errors)")
     for i in [55, 57, 101, 134, 154, 188, 22, 27, 126, 127, 178, 194, 88, 790]:
