@@ -14,11 +14,11 @@ def rx(words):
     return re.compile(r"\b(?:" + "|".join(words) + r")\b", re.I)
 
 RU = rx([r"russia\w*", r"russian\w*", r"putin\w*", r"kremlin", r"moscow", r"lavrov", r"peskov", r"shoigu",
-         r"prigozhin", r"wagner group", r"soviet union", r"ussr", r"kgb", r"the russians"])
-UA = rx([r"ukrain\w*", r"zelensk\w*", r"zelinsk\w*", r"kyiv", r"kiev", r"donbas+", r"donetsk", r"luhansk", r"crimea\w*",
-         r"kharkiv", r"kharkov", r"mariupol", r"odesa", r"odessa", r"bakhmut", r"kherson", r"zaporizh\w*", r"azov",
+         r"prigozhin", r"wagner group", r"soviet union", r"the soviets", r"ussr", r"kgb", r"the russians"])
+UA = rx([r"ukrain\w*", r"z[ae]l[ei]nsk\w*", r"kyiv", r"kiev", r"donbas+", r"donetsk", r"luhansk", r"crimea\w*",
+         r"kharkiv", r"kharkov", r"karkov", r"mariupol", r"odesa", r"odessa", r"bakhmut", r"kherson", r"zaporizh\w*", r"azov",
          r"lviv", r"poroshenko", r"yanukovych", r"maidan"])
-TERRITORY = rx([r"crimea\w*", r"donbas+", r"donetsk", r"luhansk", r"kyiv", r"kiev", r"kharkiv", r"kharkov", r"mariupol",
+TERRITORY = rx([r"crimea\w*", r"donbas+", r"donetsk", r"luhansk", r"kyiv", r"kiev", r"kharkiv", r"kharkov", r"karkov", r"mariupol",
                 r"odesa", r"odessa", r"bakhmut", r"kherson", r"zaporizh\w*", r"lviv"])
 IMPLIED = re.compile(r"\b(?:the|this) (?:war|invasion|conflict)\b|special military operation|counter-?offensive|"
                      r"spring offensive|\bannexation\b|\breferend(?:um|a)\b|aid package|\$\s?\d+\s?billion|"
@@ -27,7 +27,9 @@ COLLUSION = re.compile(r"\bcollu\w*|russia\s?-?gate|\bhoax\w*|\bmueller\b|\bstee
                        r"russian? investigation|\binterference\b|\bruss(?:ia|ian) agent\b", re.I)
 PLACE = re.compile(r"\bchernobyl\b|russian roulette|soviet-style|\bwagner\b(?!\s+group)", re.I)
 MONEY = rx([r"aid", r"billions?", r"millions?", r"funding", r"fund\w*", r"money", r"taxpayers?", r"dollars?",
-            r"weapons?", r"blank check", r"spend\w*"])
+            r"blank check", r"spend\w*", r"send(?:ing)? weapons", r"arms packages?"])
+SOVIET = re.compile(r"\bsoviet(?!\s+union)(?!-style)\w*", re.I)
+WAR = re.compile(r"\b(?:the|this|that) war\b|\bthe conflict\b", re.I)
 CORRUPT = rx([r"burisma", r"hunter", r"corrupt\w*", r"brib\w*", r"launder\w*", r"kickbacks?", r"money laundering"])
 TOPIC = rx([r"nato", r"sanction\w*", r"elections?", r"swift", r"nord stream", r"united nations", r"\bun\b"])
 PRE2014 = re.compile(r"\bsoviet\w*|\bussr\b|cold war|\byalta\b|\bstalin\w*|\blenin\w*|khrushchev|brezhnev|gorbachev|"
@@ -51,8 +53,10 @@ def hints(prev, sent, nxt):
     if col: out.append(f"COLLUSION TERM ({', '.join(col[:3])}) -> s.1d (check the exception)")
     pl = found(PLACE, s)
     if pl: out.append(f"PLACE / COINCIDENCE ({', '.join(pl[:2])}) -> v2.6 place-name rule; Wagner Group counts, the composer does not")
+    if found(SOVIET, s) and "soviet union" not in s.lower():
+        out.append("SOVIET reference -> counts as Russia only if the Soviet Union is the actor (Rule A, historical); 'Soviet-era/-style' adjectives do not")
     if s.strip().endswith("?"): out.append("QUESTION -> Rule D (valence only with strong valued language or a s.1b device)")
-    if (ua or found(re.compile(r"aid package", re.I), s)) and found(MONEY, s):
+    if (ua or found(WAR, s) or found(re.compile(r"aid package", re.I), s)) and found(MONEY, s):
         out.append("AID / MONEY + Ukraine -> check the stop-aid / money-pit device, s.1b (in this sentence only)")
     cor = found(CORRUPT, s)
     if cor and (ua or "burisma" in cor): out.append(f"CORRUPTION + Ukraine ({', '.join(cor[:2])}) -> corruption-entanglement, s.1c")
@@ -76,7 +80,7 @@ if __name__ == "__main__":
     codes = pd.Series([h.split(" (")[0].split(" ->")[0] for hs in d.hints for h in hs.split(" | ") if h])
     print("\nhint counts:\n" + codes.value_counts().to_string())
     print("\n== rows from the Dec batch reviews (known errors)")
-    for i in [55, 57, 101, 134, 154, 188, 22, 27, 126, 127, 178, 194]:
+    for i in [55, 57, 101, 134, 154, 188, 22, 27, 126, 127, 178, 194, 88, 790]:
         print(f"#{i} {d.at[i,'row_id']}: {str(d.at[i,'sentence'])[:110]}\n     HINTS: {d.at[i,'hints'] or '(none)'}")
     print("\n== random sample of union rows")
     for i, t in d[d.stratum == "union"].sample(10, random_state=123).iterrows():
