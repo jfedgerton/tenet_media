@@ -79,6 +79,13 @@ need = {"row_id", "block", "grp", "target", "coder1", "coder2", "code_1", "code_
 assert need <= set(U.columns), need - set(U.columns)
 C = U[U.status.isin(["agreed", "disagree"])].copy()
 assert C.code_1.isin(CODES).all() and C.code_2.isin(CODES).all(), "unexpected code values"
+# Dec 3 gold design: the headline scope is the gold set (or the whole design for a v2 run); the
+# supplementary development pairs (step 19d) are reported separately; on-hold pairs are left out.
+if "set" in C.columns:
+    SD = C[C.set == "supp_dev"].copy()
+    C = C[C.set.isin(["gold", "design"])].copy()
+else:
+    SD = C.iloc[0:0].copy()
 C["pair"] = [" + ".join(sorted(p)) for p in zip(C.coder1, C.coder2)]
 C["family"] = np.where(C.block == "placebo", "placebo", C.target)
 say(f"[1] complete pairs: {len(C)} of {len(U)} units; by family {C.family.value_counts().to_dict()}")
@@ -99,6 +106,11 @@ for pair in sorted(C.pair.unique()):
     for fam in ["russia", "ukraine", "placebo"]:
         sub = C[(C.pair == pair) & (C.family == fam)]
         if len(sub): add("pair", pair, fam, sub)
+
+# ---- 2a. supplementary development pairs (Josh + Jared, step 19d), separate from the headline scope ----
+for fam in ["russia", "ukraine"]:
+    sub = SD[SD.target == fam]
+    if len(sub): rows.append(dict(scope="supp_dev", group="Josh + Jared (step 19d)", target=fam, **stats(sub.code_1, sub.code_2, CODES, rng)))
 
 # ---- 2b. extra student-student pairs from old partial files (supplementary; not in the design) ----
 SP = os.path.join(ROOT, "coder_review", "adjudication", "supplementary_pairs.csv")

@@ -158,13 +158,21 @@ wb = openpyxl.load_workbook(SH); ws = wb["placebo"]; ws.cell(row=2, column=[c.va
 assert run(S17).returncode == 0
 J = pd.read_excel(JON)
 assert len(J) == 200 and not J.duplicated(["row_id", "target"]).any()
+assert not set(J.columns) & {"code_A", "code_B", "final_code", "rule", "notes"}, "Jon's file is not blind"
+JK = pd.read_csv(f"{R}/coder_review/_admin/jon_audit_key.csv")
+assert list(zip(JK.row_id, JK.target)) == list(zip(J.row_id, J.target)) and JK.final_code.notna().all()
 fam = np.where(J.target.isin(["russia", "ukraine"]), J.target, "placebo")
-Dall = pd.concat([pd.read_excel(SH, sheet_name=s) for s in ("main", "placebo")])
-share = pd.Series(np.where(Dall.target.isin(["russia", "ukraine"]), Dall.target, "placebo")).value_counts(normalize=True)
+U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
+F = U[U.final_status.isin(["agreed", "adjudicated"])]                      # drawn from ALL final gold units
+share = pd.Series(np.where(F.target.isin(["russia", "ukraine"]), F.target, "placebo")).value_counts(normalize=True)
 got = pd.Series(fam).value_counts()
 assert all(abs(got[f] - 200 * share[f]) <= 1 for f in share.index), (got.to_dict(), share.to_dict())
+assert (JK.final_status == "agreed").any() and (JK.final_status == "adjudicated").any() or len(F[F.final_status == "adjudicated"]) < 20
 h = hashlib.sha256(open(JON, "rb").read()).hexdigest()
 assert run(S17).returncode == 0 and hashlib.sha256(open(JON, "rb").read()).hexdigest() == h, "Jon sample redrawn"
+kb = open(f"{R}/coder_review/_admin/jon_audit_key.csv").read(); os.remove(f"{R}/coder_review/_admin/jon_audit_key.csv")
+p_ = run(S17); assert p_.returncode != 0 and "never redraw" in p_.stderr, "missing Jon key must stop 17"
+open(f"{R}/coder_review/_admin/jon_audit_key.csv", "w").write(kb)
 print(f"[3d] rule required; Jon sample waits for completion, then 200 rows {got.to_dict()} drawn once")
 
 # ---- 4. 18 checks: alpha vs the krippendorff package, straight from the files ----------------

@@ -22,18 +22,32 @@
 #     computer). Rows still assigned to that student were carried into the new files by
 #     admin/carryover_old_partial.py and are skipped; rows now assigned to another student + Jared become
 #     extra student-student pairs (supplementary_pairs.csv) for step 18 only, never final labels.
-#   - Jon Green's audit sample (200 adjudicated rows, spread across Russia / Ukraine / placebo in
-#     proportion) is drawn once, only when nothing is pending, and is never redrawn.
+#   - Jon Green's audit sample (200 units, spread across Russia / Ukraine / placebo in proportion) is drawn
+#     once, only when nothing in scope is pending or incomplete, and is never redrawn.
+# Updated Dec 3, 2026 for the gold design (steps 19a-19d)
+#   - Uses assignment_master_v3.csv when it exists (else v2). Students' week_02-05 files are read from
+#     coder_materials/<s>/ or coder_materials/<s>/_on_hold/ (step 19b moved them). New sources: each student's
+#     gold_01 file, Josh's week_02_OFFLINE file, Jared's SUPP file (step 19d). Missing optional files are logged.
+#   - Same coder + row in several files is allowed only for Week-1 / week_02_OFFLINE / week_02 (in that
+#     priority: the first filled code wins; offline beats week_02, matching step 19d).
+#   - Every unit gets a set: gold (phase gold in v3), supp_dev (step 19d manifest), on_hold, or design (v2).
+#     Gold units also get their fold (dev / sealed) from gold_split_v1.csv. The sheet lists dev rows first,
+#     then supp_dev, then sealed, so the PI can adjudicate dev rows first.
+#   - Jon's sample is drawn from ALL gold units with a final label (agreed or adjudicated), not only from
+#     disagreements, so his blind agreement estimates the reliability of the gold labels. His file is BLIND:
+#     sentence and context only; codes and decisions go to _admin/jon_audit_key.csv.
 #
 # Usage: python3 17_build_adjudication.py <podcast_analysis_root>
-# Reads  coder_materials/<student>/... , coder_review/Jared/... , coder_review/_admin/assignment_master_v2.csv
+# Reads  coder_materials/<student>/... , coder_review/Jared/... , coder_review/_admin/assignment_master_v3.csv (or v2),
+#        coder_review/_admin/gold_split_v1.csv and supp_dev_josh_v1.csv (if present)
 # Writes coder_review/adjudication/{adjudication_sheet.xlsx, adjudicated_final.csv, codes_raw_long.csv, supplementary_pairs.csv,
 #        problems.csv, jon_audit_sample.xlsx (when complete), build_log.txt}
-#        coder_review/_admin/adjudication_key.csv
+#        coder_review/_admin/adjudication_key.csv, coder_review/_admin/jon_audit_key.csv (with Jon's sample)
 # Never writes inside coder_materials.
 # Test: tests/test_17_18_adjudication_icr.py
 ###############################################################################
 import sys, os, hashlib
+if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")
 import numpy as np, pandas as pd, openpyxl
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -43,30 +57,47 @@ SEED = 123
 CM = os.path.join(ROOT, "coder_materials")
 CR = os.path.join(ROOT, "coder_review")
 OUT = os.path.join(CR, "adjudication")
-MASTER = os.path.join(CR, "_admin", "assignment_master_v2.csv")
+MASTER_V3 = os.path.join(CR, "_admin", "assignment_master_v3.csv")
+MASTER = MASTER_V3 if os.path.exists(MASTER_V3) else os.path.join(CR, "_admin", "assignment_master_v2.csv")
+V3 = MASTER == MASTER_V3
+SPLIT = os.path.join(CR, "_admin", "gold_split_v1.csv")
+SUPP = os.path.join(CR, "_admin", "supp_dev_josh_v1.csv")
 KEY = os.path.join(CR, "_admin", "adjudication_key.csv")
+JON_KEY = os.path.join(CR, "_admin", "jon_audit_key.csv")
 SHEET = os.path.join(OUT, "adjudication_sheet.xlsx")
 JON = os.path.join(OUT, "jon_audit_sample.xlsx")
 JON_N = 200
 CODES = ["positive", "neutral", "negative", "unmentioned", "uncodable"]
 STANCES = CODES[:4]
 
-# Every coded file, in priority order per coder (Week-1 first). (coder, path, sheet)
+# Every coded file, in priority order per coder (Week-1 first). (coder, path, sheet, required)
+# A student's week_02-05 file is read from coder_materials/<s>/ or, after step 19b, from <s>/_on_hold/.
+def week(s, f):
+    a, b = f"coder_materials/{s}/{f}", f"coder_materials/{s}/_on_hold/{f}"
+    ea, eb = os.path.exists(os.path.join(ROOT, a)), os.path.exists(os.path.join(ROOT, b))
+    assert not (ea and eb), f"{f} exists both in {s}/ and {s}/_on_hold/"
+    return b if eb else a
 SOURCES = [
-    ("Emily", "coder_materials/Emily/week_01_SUBMITTED_by_Emily (1).xlsx", "main"),
-    ("Josh",  "coder_materials/Josh/week_01_due_2026-10-02-2.xlsx", "main"),
-    ("Pam",   "coder_materials/Pam/week_01_due_2026-10-02.xlsx", "main"),
+    ("Emily", "coder_materials/Emily/week_01_SUBMITTED_by_Emily (1).xlsx", "main", True),
+    ("Josh",  "coder_materials/Josh/week_01_due_2026-10-02-2.xlsx", "main", True),
+    ("Pam",   "coder_materials/Pam/week_01_due_2026-10-02.xlsx", "main", True),
 ]
 for s in ["Emily", "Josh", "Pam"]:
-    SOURCES += [(s, f"coder_materials/{s}/week_02_due_2026-12-04.xlsx", "main"),
-                (s, f"coder_materials/{s}/week_03_due_2026-12-11.xlsx", "main"),
-                (s, f"coder_materials/{s}/week_04_due_2026-12-18.xlsx", "main"),
-                (s, f"coder_materials/{s}/week_05_due_2027-01-08.xlsx", "placebo")]
-SOURCES += [("Jared", "coder_review/Jared/jared_TG_A_complete_week1_pairs.xlsx", "main"),
-            ("Jared", "coder_review/Jared/jared_TG_B_union_new.xlsx", "main"),
-            ("Jared", "coder_review/Jared/jared_WB_C1_main.xlsx", "main"),
-            ("Jared", "coder_review/Jared/jared_WB_C2_main.xlsx", "main"),
-            ("Jared", "coder_review/Jared/jared_WB_D_placebo.xlsx", "placebo")]
+    if s == "Josh": SOURCES.append((s, "coder_materials/Josh/_on_hold/week_02_OFFLINE.xlsx.xlsx", "main", False))
+    SOURCES += [(s, week(s, "week_02_due_2026-12-04.xlsx"), "main", True),
+                (s, week(s, "week_03_due_2026-12-11.xlsx"), "main", True),
+                (s, week(s, "week_04_due_2026-12-18.xlsx"), "main", True),
+                (s, week(s, "week_05_due_2027-01-08.xlsx"), "placebo", True),
+                (s, f"coder_materials/{s}/gold_01_due_2026-12-14.xlsx", "main", V3)]
+SOURCES += [("Jared", "coder_review/Jared/jared_TG_A_complete_week1_pairs.xlsx", "main", True),
+            ("Jared", "coder_review/Jared/jared_TG_B_union_new.xlsx", "main", False),
+            ("Jared", "coder_review/Jared/jared_WB_C1_main.xlsx", "main", False),
+            ("Jared", "coder_review/Jared/jared_WB_C2_main.xlsx", "main", False),
+            ("Jared", "coder_review/Jared/jared_WB_D_placebo.xlsx", "placebo", False),
+            ("Jared", "coder_review/Jared/jared_SUPP_josh_double_code.xlsx", "main", False)]
+def kind(rel):
+    b = os.path.basename(rel)
+    return "w1" if b.startswith("week_01") else "off" if "OFFLINE" in b else "w2" if b.startswith("week_02") else "other"
 RULES_MAIN = ["Plain reading (no special rule)", "Decision procedure (s.1)", "Tie-breakers (s.1)",
               "Rule A: target named or heavily implied", "Rule B: battlefield events neutral",
               "Rule C: territory disputes neutral", "Rule D: questions default neutral",
@@ -92,19 +123,32 @@ def norm(v):
     return s if s else None
 
 # ---- 1. assignment master ------------------------------------------------------
-M = pd.read_csv(MASTER)
+M = pd.read_csv(MASTER, keep_default_na=False)
 assert len(M) == 8000 and M.row_id.is_unique, (len(M), M.row_id.is_unique)
+assert (M[["coder1", "coder2"]] != "").all().all(), "blank coder in master"
 assert set(M.block) == {"main", "placebo"} and M[["coder1", "coder2"]].notna().all().all()
 assert (M.coder1 != M.coder2).all()
 MI = M.set_index("row_id")
-say(f"[1] master: {len(M)} rows; status {M.status.value_counts().to_dict()}")
+supp_ids = set(pd.read_csv(SUPP).row_id) if os.path.exists(SUPP) else set()
+assert supp_ids <= set(MI.index), "supp_dev row not in master"
+fold_of = dict(zip(*pd.read_csv(SPLIT)[["row_id", "fold"]].values.T)) if os.path.exists(SPLIT) else {}
+def set_of(r):
+    if not V3: return "design"
+    if MI.at[r, "phase"] == "gold": return "gold"
+    return "supp_dev" if r in supp_ids else "on_hold"
+if V3: assert not any(MI.at[r, "phase"] == "gold" for r in supp_ids), "supp_dev row is a gold row"
+say(f"[1] master: {os.path.basename(MASTER)}, {len(M)} rows; status {M.status.value_counts().to_dict()}; "
+    f"supp_dev {len(supp_ids)}; split {'yes' if fold_of else 'no'}")
 
 # ---- 2. raw codes from every file ---------------------------------------------
 raw = []                      # one record per (coder, file, row_id, target)
+n_unassigned_blank = {}       # (coder, file) -> blank rows ignored because the coder is no longer assigned (logged)
 ctx = {}                      # row_id -> context for the sheet
-for prio, (coder, rel, sheet) in enumerate(SOURCES):
+for prio, (coder, rel, sheet, required) in enumerate(SOURCES):
     p = os.path.join(ROOT, rel)
-    assert os.path.exists(p), f"missing coded file {rel}"
+    if not os.path.exists(p):
+        assert not required, f"missing coded file {rel}"
+        say(f"    (optional file not present: {rel})"); continue
     d = pd.read_excel(p, sheet_name=sheet)
     assert d.row_id.is_unique, f"duplicate row_id inside {rel}"
     unknown = set(d.row_id) - set(MI.index)
@@ -116,7 +160,7 @@ for prio, (coder, rel, sheet) in enumerate(SOURCES):
             vals = [getattr(t, c) for c in ("stance_russia", "stance_ukraine", "stance") if hasattr(t, c)]
             assert all(norm(v) is None for v in vals) and not is_one(getattr(t, "uncodable")), \
                 f"{coder} has {r} in {rel} but is not assigned to it"
-            problems.append(dict(kind="unassigned_blank_row_ignored", coder=coder, file=rel, row_id=r, target="", value=""))
+            n_unassigned_blank[(coder, rel)] = n_unassigned_blank.get((coder, rel), 0) + 1
             continue
         if r not in ctx:
             ctx[r] = dict(show=t.show, date=str(t.date)[:10], prev_sentence=t.prev_sentence, sentence=t.sentence,
@@ -138,12 +182,16 @@ for prio, (coder, rel, sheet) in enumerate(SOURCES):
                             confidence=norm(getattr(t, "confidence")),
                             historical=(norm(getattr(t, "historical")) if sheet == "main" else None)))
 R = pd.DataFrame(raw)
-# a coder may hold a row in at most two files, and only Week-1 + week_02 (re-sent blanks / uncodables)
-dup = R.drop_duplicates(["coder", "file", "row_id"]).groupby(["coder", "row_id"]).file.apply(list)
+for (c, f), n in sorted(n_unassigned_blank.items()):
+    say(f"    ignored {n} blank rows held by {c} but no longer assigned to them ({f})")
+# a coder may hold a row in several files only across Week-1 / week_02_OFFLINE / week_02 (re-sent blanks,
+# Week-1 uncodables, Josh's offline copy of week_02); priority = SOURCES order (Week-1, offline, week_02)
+dup = R.sort_values("prio", kind="stable").drop_duplicates(["coder", "file", "row_id"]).groupby(["coder", "row_id"]).file.apply(list)
 multi = dup[dup.apply(len) > 1]
-assert (multi.apply(len) == 2).all(), "a coder holds a row in more than two files"
-assert multi.apply(lambda fs: "week_01" in fs[0] and "week_02" in fs[1]).all(), "unexpected duplicate row across files"
-say(f"[2] raw codes: {len(SOURCES)} files, {R.row_id.nunique()} rows seen; {len(multi)} coder-rows in two files (Week-1 + week_02)")
+bad = multi[~multi.apply(lambda fs: [kind(f) for f in fs] in (["w1", "w2"], ["off", "w2"], ["w1", "off", "w2"]))]
+assert bad.empty, f"unexpected duplicate rows across files, e.g. {bad.head(3).to_dict()}"
+say(f"[2] raw codes: {R.file.nunique()} files, {R.row_id.nunique()} rows seen; {len(multi)} coder-rows in several files "
+    f"(Week-1 / offline / week_02)")
 
 # one code per (coder, row_id, target): first filled code in priority order (Week-1 first)
 R = R.sort_values("prio", kind="stable")
@@ -205,15 +253,16 @@ for r in M.row_id:
         a, b = code_of.get((c1, r, t)), code_of.get((c2, r, t))
         status = "incomplete" if (a is None or b is None) else ("agreed" if a == b else "disagree")
         units.append(dict(row_id=r, block=MI.at[r, "block"], grp=MI.at[r, "grp"], target=t, coder1=c1, coder2=c2,
-                          code_1=a, code_2=b, status=status))
+                          code_1=a, code_2=b, status=status, set=set_of(r), fold=fold_of.get(r, "")))
 U = pd.DataFrame(units)
 assert len(U) == 2 * (M.block == "main").sum() + (M.block == "placebo").sum()
 say(f"[3] units: {len(U)}; {U.status.value_counts().to_dict()}")
+say("    by set: " + str(U.groupby(["set", "status"]).size().to_dict()))
 
 # ---- 4. blind A/B order (stable hash, seed 123) and key ---------------------------
 def a_is_coder1(r, t):
     return int(hashlib.sha256(f"{SEED}|{r}|{t}".encode()).hexdigest(), 16) % 2 == 0
-D = U[U.status == "disagree"].copy()
+D = U[(U.status == "disagree") & (U.set != "on_hold")].copy()     # on-hold pairs are not adjudicated now
 first = [a_is_coder1(r, t) for r, t in zip(D.row_id, D.target)]
 D["code_A"] = np.where(first, D.code_1, D.code_2); D["code_B"] = np.where(first, D.code_2, D.code_1)
 D["coder_A"] = np.where(first, D.coder1, D.coder2); D["coder_B"] = np.where(first, D.coder2, D.coder1)
@@ -270,7 +319,9 @@ say(f"[5] disagreements {len(D)}: adjudicated {int(done.sum())}, pending {int((~
 # ---- 6. write the blind sheet -------------------------------------------------------
 cols = ["row_id", "target", "show", "date", "prev_sentence", "sentence", "next_sentence",
         "code_A", "code_B", "final_code", "rule", "notes", "changed_since_adjudicated",
-        "previous_final_code", "stamp_A", "stamp_B"]
+        "previous_final_code", "stamp_A", "stamp_B", "fold"]
+D["fold"] = np.where(D.set == "supp_dev", "supp_dev", D.fold)
+D["_ord"] = D.fold.map({"dev": 0, "supp_dev": 1, "sealed": 2}).fillna(3)
 for k in ["show", "date", "prev_sentence", "sentence", "next_sentence"]:
     D[k] = [ctx[r][k] for r in D.row_id]
 wb = openpyxl.Workbook(); wb.remove(wb.active)
@@ -279,7 +330,7 @@ for i, v in enumerate(RULES_MAIN): wr.cell(row=i + 1, column=1, value=v)
 for i, v in enumerate(RULES_PLAC): wr.cell(row=i + 1, column=2, value=v)
 for i, v in enumerate(CODES): wr.cell(row=i + 1, column=3, value=v)
 for sh, rule_rng in (("main", f"rules!$A$1:$A${len(RULES_MAIN)}"), ("placebo", f"rules!$B$1:$B${len(RULES_PLAC)}")):
-    x = D[D.block == sh].sort_values(["row_id", "target"])[cols]
+    x = D[D.block == sh].sort_values(["_ord", "row_id", "target"])[cols]
     ws = wb.create_sheet(sh, 0 if sh == "main" else 1)
     ws.append(cols)
     for t in x.itertuples(index=False):
@@ -292,7 +343,7 @@ for sh, rule_rng in (("main", f"rules!$A$1:$A${len(RULES_MAIN)}"), ("placebo", f
         if row[12].value == 1:
             for c in row: c.fill = red
         row[5].font = Font(bold=True); row[5].alignment = Alignment(wrap_text=True)
-    for i, w in enumerate([10, 12, 16, 11, 40, 48, 40, 12, 12, 13, 30, 26, 10, 12, 10, 10]):
+    for i, w in enumerate([10, 12, 16, 11, 40, 48, 40, 12, 12, 13, 30, 26, 10, 12, 10, 10, 10]):
         ws.column_dimensions[openpyxl.utils.get_column_letter(i + 1)].width = w
     for L in ("O", "P"): ws.column_dimensions[L].hidden = True       # stamps: codes the decision was made on
     ws.freeze_panes = "H2"
@@ -304,6 +355,7 @@ for line in ["Blind adjudication sheet. Code A and Code B are the two coders' co
              "Fill final_code and rule (dropdowns) and notes if useful. Save in place; re-running 17 keeps your entries.",
              "Red rows: a coder changed a raw code after you adjudicated it. Your old decision is in previous_final_code; re-enter final_code and rule.",
              "A decision counts only when both final_code and rule are filled.",
+             "Rows are ordered dev first, then supp_dev, then sealed (fold column, far right). Adjudicate dev rows first.",
              "Codes: positive, neutral, negative, unmentioned, uncodable. Codebook v2.6 (main), placebo v1.3."]:
     wi.append([line])
 wr.sheet_state = "hidden"
@@ -318,18 +370,24 @@ for r, t, s, a in zip(U.row_id, U.target, U.status, U.code_1):
     elif s == "disagree": fc.append(None); ru.append(None); st.append("pending")
     else: fc.append(None); ru.append(None); st.append("incomplete")
 U["final_code"], U["rule"], U["final_status"] = fc, ru, st
+U.loc[(U.set == "on_hold") & (U.final_status == "pending"), "final_status"] = "on_hold_disagree"
 assert U.loc[U.final_status.isin(["agreed", "adjudicated"]), "final_code"].isin(CODES).all()
 U.to_csv(os.path.join(OUT, "adjudicated_final.csv"), index=False)
 say(f"[7] final status: {U.final_status.value_counts().to_dict()}")
 
-# ---- 8. Jon's audit sample (once, when nothing is pending or incomplete) ---------------------
-if os.path.exists(JON):
-    say("[8] Jon audit sample already drawn; not redrawn")
-elif (U.final_status.isin(["pending", "incomplete"])).any():
-    say(f"[8] Jon audit sample waits until everything is coded and adjudicated "
-        f"({int((U.final_status == 'pending').sum())} pending, {int((U.final_status == 'incomplete').sum())} incomplete)")
+# ---- 8. Jon's blind sample (once, when nothing in scope is pending or incomplete) -------------------
+# Scope = gold units (v3) or all units (v2). Drawn from every unit with a final label, agreed or adjudicated.
+SC = U[U.set.isin(["gold", "design"])]
+if os.path.exists(JON) or os.path.exists(JON_KEY):
+    assert os.path.exists(JON) and os.path.exists(JON_KEY), "Jon sample or its key is missing: never redraw; restore it"
+    say("[8] Jon sample already drawn; not redrawn")
+elif (SC.final_status.isin(["pending", "incomplete"])).any():
+    say(f"[8] Jon sample waits until every gold unit is coded and adjudicated "
+        f"({int((SC.final_status == 'pending').sum())} pending, {int((SC.final_status == 'incomplete').sum())} incomplete)")
 else:
-    A = D[done].copy()
+    A = SC[SC.final_status.isin(["agreed", "adjudicated"])].copy()
+    for k2 in ["show", "date", "prev_sentence", "sentence", "next_sentence"]:
+        A[k2] = [ctx[r][k2] for r in A.row_id]
     A["family"] = np.where(A.block == "placebo", "placebo", A.target)
     k = min(JON_N, len(A))
     share = A.family.value_counts().sort_index() * k / len(A)
@@ -341,11 +399,14 @@ else:
         idx = rng.choice(len(keys), alloc[f], replace=False)
         pick += [keys[i] for i in sorted(idx)]
     S = A.set_index(["row_id", "target"]).loc[pick].reset_index()
-    S = S[["row_id", "target", "show", "date", "prev_sentence", "sentence", "next_sentence", "code_A", "code_B", "final_code", "rule", "notes"]]
-    S["jon_agrees"] = None; S["jon_code"] = None; S["jon_notes"] = None
+    keyc = S[["row_id", "target", "final_code", "final_status", "rule", "set", "fold"]]
+    S = S[["row_id", "target", "show", "date", "prev_sentence", "sentence", "next_sentence"]].copy()
+    S["jon_code"] = None; S["jon_uncodable"] = None; S["jon_notes"] = None       # BLIND: no codes or decisions shown
     assert len(S) == k and S.set_index(["row_id", "target"]).index.is_unique
-    assert_outside_cm(JON); S.to_excel(JON, index=False)
-    say(f"[8] Jon audit sample drawn: {k} rows {alloc.to_dict()}")
+    assert_outside_cm(JON); assert_outside_cm(JON_KEY)
+    with open(JON_KEY, "x") as fh: keyc.to_csv(fh, index=False)
+    with open(JON, "xb") as fh: S.to_excel(fh, index=False)
+    say(f"[8] Jon blind sample drawn: {k} units {alloc.to_dict()}")
 
 pd.DataFrame(problems, columns=["kind", "coder", "file", "row_id", "target", "value"]).to_csv(os.path.join(OUT, "problems.csv"), index=False)
 if problems:
