@@ -90,13 +90,15 @@ for s in ["Emily", "Josh", "Pam"]:
                 (s, week(s, "week_05_due_2027-01-08.xlsx"), "placebo", True),
                 (s, f"coder_materials/{s}/gold_01_due_2026-12-14.xlsx", "main", V3)]
 SOURCES += [("Jared", "coder_review/Jared/jared_TG_A_complete_week1_pairs.xlsx", "main", True),
+            ("Jared", "coder_review/Jared/jared_SUPP_josh_double_code.xlsx", "main", False),   # before the old batches
             ("Jared", "coder_review/Jared/jared_TG_B_union_new.xlsx", "main", False),
             ("Jared", "coder_review/Jared/jared_WB_C1_main.xlsx", "main", False),
             ("Jared", "coder_review/Jared/jared_WB_C2_main.xlsx", "main", False),
-            ("Jared", "coder_review/Jared/jared_WB_D_placebo.xlsx", "placebo", False),
-            ("Jared", "coder_review/Jared/jared_SUPP_josh_double_code.xlsx", "main", False)]
+            ("Jared", "coder_review/Jared/jared_WB_D_placebo.xlsx", "placebo", False)]
 def kind(rel):
     b = os.path.basename(rel)
+    if b.startswith("jared_SUPP"): return "jsupp"
+    if b.startswith(("jared_TG_B", "jared_WB_")): return "jold"           # Jared's on-hold batches (stopped Dec 3)
     return "w1" if b.startswith("week_01") else "off" if "OFFLINE" in b else "w2" if b.startswith("week_02") else "other"
 RULES_MAIN = ["Plain reading (no special rule)", "Decision procedure (s.1)", "Tie-breakers (s.1)",
               "Rule A: target named or heavily implied", "Rule B: battlefield events neutral",
@@ -188,8 +190,11 @@ for (c, f), n in sorted(n_unassigned_blank.items()):
 # Week-1 uncodables, Josh's offline copy of week_02); priority = SOURCES order (Week-1, offline, week_02)
 dup = R.sort_values("prio", kind="stable").drop_duplicates(["coder", "file", "row_id"]).groupby(["coder", "row_id"]).file.apply(list)
 multi = dup[dup.apply(len) > 1]
-bad = multi[~multi.apply(lambda fs: [kind(f) for f in fs] in (["w1", "w2"], ["off", "w2"], ["w1", "off", "w2"]))]
+bad = multi[~multi.apply(lambda fs: [kind(f) for f in fs] in (["w1", "w2"], ["off", "w2"], ["w1", "off", "w2"], ["jsupp", "jold"]))]
 assert bad.empty, f"unexpected duplicate rows across files, e.g. {bad.head(3).to_dict()}"
+# a SUPP row may also sit in one of Jared's old on-hold batch files, but only blank there (else it is ambiguous)
+old_coded = R[R.file.map(kind).eq("jold") & R.code.notna() & R.row_id.isin(R.row_id[R.file.map(kind).eq("jsupp")])]
+assert old_coded.empty, f"Jared coded a SUPP row in an old batch file too: {old_coded.row_id.unique()[:5]}"
 say(f"[2] raw codes: {R.file.nunique()} files, {R.row_id.nunique()} rows seen; {len(multi)} coder-rows in several files "
     f"(Week-1 / offline / week_02)")
 
