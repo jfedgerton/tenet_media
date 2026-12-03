@@ -1,4 +1,4 @@
-# GPT audit D: adjudication (step 17) and inter-coder agreement (step 18), commit 1bebc23
+# GPT audit D: adjudication (step 17) and inter-coder agreement (step 18), commit 93b88db
 
 Everything you need is in this file. The code is pasted at the bottom.
 
