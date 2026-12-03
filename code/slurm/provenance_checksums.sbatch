@@ -1,8 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=provenance
 #SBATCH --account=open
-#SBATCH --partition=open
-#SBATCH --requeue
+#SBATCH --partition=basic
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
