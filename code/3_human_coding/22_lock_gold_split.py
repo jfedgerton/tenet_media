@@ -16,6 +16,7 @@
 # Test: tests/test_22_lock_gold_split.py
 ###############################################################################
 import sys, os, hashlib
+if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")
 import numpy as np, pandas as pd
 
 ROOT = sys.argv[1]
@@ -34,6 +35,9 @@ M = pd.read_csv(os.path.join(ROOT, "coder_review/_admin/assignment_master_v2.csv
 gold = M[(M.jared_batch == "A") | (M.status == "SS_done")].row_id
 assert len(gold) == 1856 and gold.is_unique, len(gold)
 W = pd.concat([pd.read_excel(os.path.join(ROOT, f), sheet_name="main")[["row_id", "stratum", "date"]] for f in WEEK1])
+W["date"] = pd.to_datetime(W.date).dt.normalize()
+conf = W.groupby("row_id").agg(nd=("date", "nunique"), ns=("stratum", "nunique"))
+assert (conf.nd <= 1).all() and (conf.ns <= 1).all(), f"Week-1 files disagree on date/stratum for {list(conf.index[(conf.nd > 1) | (conf.ns > 1)][:5])}"
 W = W.drop_duplicates("row_id").set_index("row_id")
 assert set(gold) <= set(W.index), "gold row missing from Week-1 files"
 G = W.loc[list(gold)].reset_index()
@@ -65,7 +69,7 @@ print("[3] allocation:\n" + tab.to_string())
 # ---- 4. write + checksum --------------------------------------------------------------
 out = G.sort_values("row_id")[["row_id", "stratum", "period", "fold", "p_sealed"]]
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
-out.to_csv(OUT, index=False)
+with open(OUT, "x") as fh: out.to_csv(fh, index=False)   # "x": never overwrite, even if it appeared after the check
 h = hashlib.sha256(open(OUT, "rb").read()).hexdigest()
-open(SHA, "w").write(f"{h}  gold_split_v1.csv\n")
+with open(SHA, "x") as fh: fh.write(f"{h}  gold_split_v1.csv\n")
 print(f"[4] wrote {OUT}\n    sha256 {h}")

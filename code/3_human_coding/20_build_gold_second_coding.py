@@ -20,6 +20,7 @@
 # Test: tests/test_20_gold_second_coding.py
 ###############################################################################
 import sys, os
+if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")
 import numpy as np, pandas as pd, openpyxl
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -57,7 +58,9 @@ A = M[M.jared_batch == "A"]
 assert len(A) == 1762 and (A.coder2 == "Jared").all() and A.coder1.isin(STUDENTS).all()
 J = pd.read_excel(os.path.join(ROOT, JARED_A), sheet_name="main")
 assert set(J.row_id) == set(A.row_id) and J.row_id.is_unique
-r, u, k = J.stance_russia.notna(), J.stance_ukraine.notna(), J.uncodable.notna()
+unc = J.uncodable.map(lambda v: None if pd.isna(v) else str(v).strip())
+assert unc.isin([None, "1", "1.0"]).all(), f"uncodable must be blank or 1; got {sorted(set(unc.dropna()) - {'1', '1.0'})}"
+r, u, k = J.stance_russia.notna(), J.stance_ukraine.notna(), unc.isin(["1", "1.0"])
 assert not ((r ^ u) & ~k).any(), "Jared has a row with only one target coded; fix before building"
 jared_done = set(J.row_id[(r & u) | k])
 todo = A[~A.row_id.isin(jared_done)]
