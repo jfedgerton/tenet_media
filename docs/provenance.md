@@ -19,7 +19,7 @@ Path note: step 13's header writes `one_sentence/assignments`; the files now sit
 
 ## Frozen checksums of corpus, frames, samples and assignments
 `code/slurm/provenance_checksums.sbatch` (read-only) submitted Dec 3 as Roar job 58146551 (account `open`,
-partition `basic`). Output: `$COLLAB/data/provenance/checksums_20261203.sha256`.
+partition `basic`); completed 17:59 ET. Output: `$COLLAB/data/provenance/checksums_20261203.sha256` (29 files, none missing). A copy is in this repo: `docs/provenance_checksums_20261203.sha256`. Verify on Roar with `cd $COLLAB && sha256sum -c` against that copy.
 
 ## Human choices that cannot be re-run (recorded instead)
 - Week-1 blanks left by students; Josh's offline coding positions and 2 skipped rows (step 19d manifest).
