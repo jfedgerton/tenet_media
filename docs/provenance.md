@@ -24,3 +24,17 @@ partition `basic`); completed 17:59 ET. Output: `$COLLAB/data/provenance/checksu
 ## Human choices that cannot be re-run (recorded instead)
 - Week-1 blanks left by students; Josh's offline coding positions and 2 skipped rows (step 19d manifest).
 - Manual uploads (e.g. `week_02_OFFLINE.xlsx.xlsx`); checksums in `coder_review/_admin/josh_supp_inputs_v1.sha256`.
+
+## Re-run check of steps 09-14: all 18 outputs MATCH (Dec 4, 2026)
+`code/slurm/repro_check_09_14.sbatch`, Roar job 58227620 (`jfe4_cr_default`, basic), 11:54-13:13 ET, scripts from
+origin/adjudication-icr (commit in `$COLLAB/data/repro_check_20261204_1154/code/COMMIT`). Every re-run output equals the
+Dec 3 checksum byte for byte:
+- 09: label_russia, label_ukraine, label_supreme_court, label_china, label_big_tech
+- 10: recode_4000 (with REPRO_ASOF 2026-08-13 12:00)
+- 11: nonunion_random_5000, hard_negatives_1000, practice_gold_100 (with REPRO_ASOF 2026-09-15 13:00)
+- 12: label_disney
+- 13: assignment_master, coder_A, coder_B, coder_C
+- 14: placebo_assignment_master, placebo_coder_A/B/C
+Environment: python 3.11.2 + `$COLLAB/venv_analysis` (full freeze in `config/env_roar_venv_analysis_20261204.txt`).
+Conclusion: from the frozen corpus and topic files, steps 09-19d regenerate every coder file with seed 123; the only
+non-re-runnable inputs are the recorded human choices above.

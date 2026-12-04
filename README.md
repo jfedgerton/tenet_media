@@ -67,13 +67,13 @@ re-run every time new codes arrive, then 19e. Steps 10–14 accept `REPRO_OUT`, 
 | 06 | `06_merge_windows.py` | Merge shards → `data/windows/{W}/corpus.parquet` | done |
 | 07 | `07_topic_model.py` | BERTopic fit per window | done |
 | 08 | `08_identify_topics.py` | Keyword-match Russia/Ukraine + placebo topics → `topic_labels.csv`, `russia_corpus.parquet` | done |
-| 09 | `09_build_label_pools.py` | Regex label pools (Russia/Ukraine + placebo entities) → `label_sheets_fixed/` (seed 123) | done Jul 7; re-run check (see Reproducibility) |
+| 09 | `09_build_label_pools.py` | Regex label pools (Russia/Ukraine + placebo entities) → `label_sheets_fixed/` (seed 123) | done Jul 7; re-run matches (Dec 4) |
 | **3_human_coding** | | | |
-| 10 | `10_draw_union_sample.py` | Draw 4,000 union-of-topics sentences (seed 123) | done Aug 13; re-run check |
-| 11 | `11_draw_nonunion_sample.py` | Draw non-union strata (pre/post) + hard negatives + practice set (seed 123) | done Sep 15; re-run check |
-| 12 | `12_build_disney_pool.py` | Disney placebo pool (seed 123) | done Sep 15; re-run check |
-| 13 | `13_assign_coders.py` | Original coder assignment: three pair-parts, each coder's workload shuffled (seed 123 + coder letter). Week-1 files = first 667 rows of each workload (verified) | done Sep 15; superseded by 15; re-run check |
-| 14 | `14_assign_placebo.py` | Placebo assignment | done Sep 16; superseded by 15; re-run check |
+| 10 | `10_draw_union_sample.py` | Draw 4,000 union-of-topics sentences (seed 123) | done Aug 13; re-run matches |
+| 11 | `11_draw_nonunion_sample.py` | Draw non-union strata (pre/post) + hard negatives + practice set (seed 123) | done Sep 15; re-run matches |
+| 12 | `12_build_disney_pool.py` | Disney placebo pool (seed 123) | done Sep 15; re-run matches |
+| 13 | `13_assign_coders.py` | Original coder assignment: three pair-parts, each coder's workload shuffled (seed 123 + coder letter). Week-1 files = first 667 rows of each workload (verified) | done Sep 15; superseded by 15; re-run matches |
+| 14 | `14_assign_placebo.py` | Placebo assignment | done Sep 16; superseded by 15; re-run matches |
 | 15 | `15_rebuild_reduced_design.py` | Reduced 8,000-sentence design; every sentence = Jared + 1 student. Test: `tests/test_15_rebuild_reduced_design.py` | done (Nov 23); audited Nov 23 |
 | 16 | `16_release_reduced_design.py` | One-time release of 15's files to coder Dropbox folders | done (Nov 30 schedule) |
 | — | `admin/carryover_old_partial.py` | One-time admin step after 16: copies a student's codes from an old week_02 coded offline into their new files (rows still assigned to them), flags v2.6 rechecks; refuses if the student has started. Test: `tests/test_carryover_extra_pairs.py` | applied Nov 23 |
@@ -130,8 +130,8 @@ Details in `docs/provenance.md`.
   (`docs/provenance_checksums_20261203.sha256`; job `code/slurm/provenance_checksums.sbatch`).
   BERTopic topic IDs change on refit, so the frozen corpus and topic files are the replication point.
 - **Seeded steps.** Every sampling and assignment step uses seed 123 (13–14: 123 + coder letter).
-- **Re-run checks.** `code/slurm/repro_check_09_14.sbatch` re-runs 09–14 into a scratch folder,
-  compares every output with the checksums and records the Roar environment. Steps 10–11 exclude
+- **Re-run checks.** `code/slurm/repro_check_09_14.sbatch` re-ran 09–14 into a scratch folder on Dec 4:
+  **all 18 outputs match the recorded checksums byte for byte**. It also recorded the Roar environment. Steps 10–11 exclude
   sentences already in earlier label sheets, so the re-run restricts that list to files that existed
   at each step's original run (`REPRO_ASOF`). Steps 15, 19a and 19c were re-run on copies of their
   inputs and reproduced the released files exactly; 19d is deterministic.
@@ -139,7 +139,7 @@ Details in `docs/provenance.md`.
 - **Human choices** (not re-runnable; recorded): Week-1 blanks left by students, Josh's offline coding
   (positions, 2 skips; `coder_review/_admin/supp_dev_josh_v1.csv`), manual uploads (checksums in `_admin`).
 - **Environments.** Human-coding steps pinned in `config/env_human_coding.txt`; the Roar environment
-  for 09–14 is written by the re-run job (`environment.txt` in its scratch folder).
+  for 09–14 is pinned in `config/env_roar_venv_analysis_20261204.txt` (python 3.11.2 + `venv_analysis`).
 
 ## Designs
 OLS / Mahalanobis-matched level comparison (H1); TWFE (`fixest`) + synthetic control
@@ -169,7 +169,7 @@ Known gaps
   `#SBATCH --output` log paths cannot use variables and stay hard-coded.
 - 01/02 slurm logs point at `/scratch` from the 2025 collection run.
 - Analysis environments (25–49) are listed in `config/` but not pinned. The human-coding steps
-  (15–19e, admin/) are pinned in `config/env_human_coding.txt`; 09–14 are recorded by the re-run job.
+  (15–19e, admin/) are pinned in `config/env_human_coding.txt`; 09–14 in `config/env_roar_venv_analysis_20261204.txt`.
 - Gold labels in the funded shows after payment are thin (8 stance-bearing sentences per target);
   a top-up stratum is under consideration.
 
