@@ -10,7 +10,11 @@ import numpy as np, pandas as pd
 from pathlib import Path
 P = '/storage/group/LiberalArts/default/jfe4_collab/podcast'
 O = P + '/data/label_sheets_fixed/one_sentence'
-A = Path(P + '/data/label_sheets_fixed/assignments'); A.mkdir(parents=True, exist_ok=True)
+A = Path(P + '/data/label_sheets_fixed/assignments')
+import os
+if os.environ.get('REPRO_IN'): O = os.environ['REPRO_IN']                       # re-run check only
+if os.environ.get('REPRO_OUT'): A = Path(os.environ['REPRO_OUT']) / 'assignments' # re-run check only
+A.mkdir(parents=True, exist_ok=True)
 SEED = 123
 rng = np.random.default_rng(SEED)
 

@@ -14,6 +14,8 @@ SEED = 123; N_PER = 500
 P = '/storage/group/LiberalArts/default/jfe4_collab/podcast'
 WD = Path(P + '/data/windows/one_sentence')
 OUT = Path(P + '/data/label_sheets_fixed/one_sentence')
+import os
+if os.environ.get('REPRO_OUT'): OUT = Path(os.environ['REPRO_OUT']); OUT.mkdir(parents=True, exist_ok=True)   # re-run check only
 DISNEY_PAT = re.compile(r"disney|pixar|\biger\b", re.I)
 POS_WORDS = set("good great right strong defend defends defended support supports supported praise praised win wins winning brave hero heroic freedom protect protects protected wise smart honest fair success best love respect admire admirable justified".split())
 NEG_WORDS = set("bad wrong corrupt evil weak attack attacks attacked condemn condemns condemned lie lies liar lying fail fails failed failure dangerous threat criminal destroy destroys hate hates illegitimate disaster worst stupid tyranny tyrannical censor censors censorship banned crazy insane".split())

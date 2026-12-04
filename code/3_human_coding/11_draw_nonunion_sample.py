@@ -16,6 +16,19 @@ W = P + '/data/windows/one_sentence'
 O = P + '/data/label_sheets_fixed/one_sentence'
 SEED = 123
 rng = np.random.default_rng(SEED)
+import os
+# Re-run check (Dec 4, 2026; code/slurm/repro_check_09_14.sbatch). Defaults are unchanged. When set:
+#   REPRO_OUT  write outputs here instead of the live data folder
+#   REPRO_IN   read input samples from here (steps 13-14)
+#   REPRO_ASOF ignore exclusion files modified at/after this local time (the original run time), so files
+#              created later (including this step's own outputs) do not change the draw
+OUT_DIR = os.environ.get("REPRO_OUT")
+IN_DIR = os.environ.get("REPRO_IN")
+ASOF = os.environ.get("REPRO_ASOF")
+def asof_ok(f):
+    return ASOF is None or os.path.getmtime(f) < pd.Timestamp(ASOF, tz="America/New_York").timestamp()
+if OUT_DIR: os.makedirs(OUT_DIR, exist_ok=True)
+OO = OUT_DIR or O
 HARD_RE = re.compile(r'\b(nato|wagner|lavrov|prigozhin|medvedev|bakhmut|mariupol|oligarch\w*|special military operation|minsk|belarus\w*|chernobyl|donetsk|luhansk|azov)\b', re.I)
 POST = pd.Timestamp('2023-10-01')
 def base(f): return str(f).rsplit('/', 1)[-1].replace('.txt', '')
@@ -24,7 +37,9 @@ def uidcol(df): return df['filename'].map(base) + '#' + df['sentence_id'].astype
 rc = pd.read_parquet(W + '/russia_corpus.parquet')
 union_uid = set(uidcol(rc))
 ex = set()
-for f in glob.glob(P + '/data/label_sheets*/one_sentence/*.csv') + glob.glob(P + '/data/label_sheets_fixed/archive_pre_twostage/*.csv'):
+EXF = [f for f in sorted(glob.glob(P + '/data/label_sheets*/one_sentence/*.csv') + glob.glob(P + '/data/label_sheets_fixed/archive_pre_twostage/*.csv')) if asof_ok(f)]
+print('exclusion files', len(EXF), [f.replace(P + '/', '') for f in EXF], flush=True)
+for f in EXF:
     try:
         d = pd.read_csv(f, low_memory=False)
     except Exception:
@@ -91,10 +106,10 @@ def finalize(df, prefix, stratum):
     keep = ['row_id', 'stratum', 'show', 'date', 'prev_sentence', 'sentence', 'next_sentence', 'stance_russia', 'stance_ukraine', 'historical', 'uncodable', 'confidence', 'notes', 'kw_russia', 'kw_ukraine', 'filename', 'sentence_id', 'uid']
     return df[[c for c in keep if c in df.columns]]
 
-finalize(rand_main, 'nr', 'nonunion_random').to_csv(O + '/nonunion_random_5000.csv', index=False)
-finalize(hard_main, 'hn', 'hard_negative').to_csv(O + '/hard_negatives_1000.csv', index=False)
+finalize(rand_main, 'nr', 'nonunion_random').to_csv(OO + '/nonunion_random_5000.csv', index=False)
+finalize(hard_main, 'hn', 'hard_negative').to_csv(OO + '/hard_negatives_1000.csv', index=False)
 prac = pd.concat([finalize(union_prac, 'pg_u', 'union'), finalize(rand_prac, 'pg_r', 'nonunion_random'), finalize(hard_prac, 'pg_h', 'hard_negative')], ignore_index=True)
 prac = prac.sample(frac=1, random_state=SEED).reset_index(drop=True)
 prac['row_id'] = ['gold_%03d' % i for i in range(len(prac))]
-prac.to_csv(O + '/practice_gold_100.csv', index=False)
+prac.to_csv(OO + '/practice_gold_100.csv', index=False)
 print('WROTE nonunion_random', len(rand_main), 'hard', len(hard_main), 'practice', len(prac), 'DONE_09W', flush=True)
