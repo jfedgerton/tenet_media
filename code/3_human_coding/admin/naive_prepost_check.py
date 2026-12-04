@@ -44,3 +44,23 @@ for scope, base in [("all gold (unweighted)", G), ("mentioned only", G[G.ment ==
 pd.set_option("display.width", 250); pd.set_option("display.max_columns", 20)
 print(pd.DataFrame(rows).to_string(index=False))
 print("label basis:", G.final_status.value_counts().to_dict())
+
+# ---- combined side (Dec 4): pro-Russia side = Russia positive OR Ukraine negative; pro-Ukraine side =
+# Russia negative OR Ukraine positive. One row per sentence; sentences missing either target's label dropped.
+w = G.pivot_table(index=["row_id", "treated", "period"], columns="target", values="label", aggfunc="first").dropna().reset_index()
+w["pro_ru"] = ((w.russia == "positive") | (w.ukraine == "negative")).astype(int)
+w["pro_ua"] = ((w.russia == "negative") | (w.ukraine == "positive")).astype(int)
+w["side_net"] = w.pro_ru - w.pro_ua
+w["ment"] = ((w.russia != "unmentioned") | (w.ukraine != "unmentioned")).astype(int)
+rows = []
+for scope, base in [("all gold (unweighted)", w), ("mentions either target", w[w.ment == 1])]:
+    for y in ["pro_ru", "pro_ua", "side_net"]:
+        e = {(t, p): cell(base[(base.treated == t) & (base.period == p)], y) for t in (True, False) for p in ("pre", "post")}
+        dT, dC = e[(True, "post")][0] - e[(True, "pre")][0], e[(False, "post")][0] - e[(False, "pre")][0]
+        se = np.sqrt(sum(e[k][1] ** 2 for k in e))
+        rows.append(dict(scope=scope, outcome=y,
+                         **{f"{'T' if t else 'C'}_{p}": f"{e[(t, p)][0]:.3f} (n={e[(t, p)][2]})" for t in (True, False) for p in ("pre", "post")},
+                         T_change=round(dT, 3), C_change=round(dC, 3), DiD=round(dT - dC, 3), DiD_se_naive=round(se, 3)))
+print("\nCOMBINED SIDE (pro-Russia = RU positive or UA negative; pro-Ukraine = RU negative or UA positive)")
+print(pd.DataFrame(rows).to_string(index=False))
+print("sentences with both pro-Russia and pro-Ukraine codes:", int((w.pro_ru & w.pro_ua).sum()))
