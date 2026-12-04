@@ -23,10 +23,14 @@ off-the-shelf sentiment model:
    student), adjudicated by Jared, codebook v2.6. Gold is split into 400 development and 1,456
    sealed rows (19c). Design decisions and open issues: `docs/review_fable_design_dec03.md`.
    Other rows are on hold.
-3. **Machine labeling (two-stage).** A relevance gate (mentioned vs. unmentioned) is
-   trained on the gold set and run over the full one-sentence corpus; a 4-class stance
-   model (positive / negative / neutral / unmentioned, per target) then labels the
-   gate-passing sentences. Human-label error is propagated into H1/H2 (step 34).
+3. **Machine labeling (plan as of Dec 3, 2026).** An LLM reading codebook v2.6 codes the
+   sentences (open-weight models preferred; Claude API as reference). It is tuned on the 400
+   development rows only and validated once on the 1,456 sealed rows under a pre-registered
+   accept rule. The corpus is then labeled by that LLM directly, or by a classifier that must
+   pass the same accept rule (steps 20–23). Estimates use design-based supervised learning
+   (DSL; Egami et al. 2023) with the sealed human gold as the random labeled sample. Contestable
+   codebook rules (e.g., collusion, stop-aid) are switched on and off and the models re-estimated.
+   Human-label error propagation (step 34) and permutation tests stay as robustness checks.
 
 Outcomes per target: `score` = p_pos − p_neg, `pos` = positive rate, `net` = (pos − neg)
 ordinal. **Combined** = Russia − Ukraine (anti-Ukraine ≈ pro-Russia). The earlier generic
@@ -43,12 +47,16 @@ ordinal. **Combined** = Russia − Ukraine (anti-Ukraine ≈ pro-Russia). The ea
 Every active script has a unique two-digit number (01–49) in run order. Stages are folders.
 `code/slurm/` holds the Roar job files (named for the step they run). Superseded and
 exploratory code is in `archive/` (see `archive/README.md`; old → new names in
-`archive/RENAMES.md`). Status as of 2026-12-03: **done** = has run on Roar and its output
+`archive/RENAMES.md`). Status as of 2026-12-04: **done** = has run on Roar and its output
 exists; **re-run** = built and run on the earlier labels, must re-run once step 24 exists;
 **planned** = placeholder that raises an error.
 
 | # | Script | Does | Status |
 |---|--------|------|--------|
+Run order in 3_human_coding: 10 → 16, then 19a → 19d (Dec 3 gold design), then 17 and 18, which are
+re-run every time new codes arrive, then 19e. Steps 10–14 accept `REPRO_OUT`, `REPRO_IN` and
+`REPRO_ASOF` for the re-run check only (defaults unchanged).
+
 | **1_collect** | | | |
 | 01 | `01_pull_data.py` | RSS feeds (`inputs/podcast_feeds.csv`) → episode metadata JSON | done |
 | 02 | `02_download_audio.py` | Download episode MP3s | done |
@@ -59,13 +67,13 @@ exists; **re-run** = built and run on the earlier labels, must re-run once step 
 | 06 | `06_merge_windows.py` | Merge shards → `data/windows/{W}/corpus.parquet` | done |
 | 07 | `07_topic_model.py` | BERTopic fit per window | done |
 | 08 | `08_identify_topics.py` | Keyword-match Russia/Ukraine + placebo topics → `topic_labels.csv`, `russia_corpus.parquet` | done |
-| 09 | `09_build_label_pools.py` | Regex label pools (Russia/Ukraine + placebo entities) → `label_sheets_fixed/` | done |
+| 09 | `09_build_label_pools.py` | Regex label pools (Russia/Ukraine + placebo entities) → `label_sheets_fixed/` (seed 123) | done Jul 7; re-run check (see Reproducibility) |
 | **3_human_coding** | | | |
-| 10 | `10_draw_union_sample.py` | Draw union-of-topics coding sample | done |
-| 11 | `11_draw_nonunion_sample.py` | Draw non-union strata (pre/post) + hard negatives | done |
-| 12 | `12_build_disney_pool.py` | Disney placebo pool | done |
-| 13 | `13_assign_coders.py` | Original coder assignment (Oct 9) | done; superseded by 15 |
-| 14 | `14_assign_placebo.py` | Placebo assignment (Oct 9) | done; superseded by 15 |
+| 10 | `10_draw_union_sample.py` | Draw 4,000 union-of-topics sentences (seed 123) | done Aug 13; re-run check |
+| 11 | `11_draw_nonunion_sample.py` | Draw non-union strata (pre/post) + hard negatives + practice set (seed 123) | done Sep 15; re-run check |
+| 12 | `12_build_disney_pool.py` | Disney placebo pool (seed 123) | done Sep 15; re-run check |
+| 13 | `13_assign_coders.py` | Original coder assignment: three pair-parts, each coder's workload shuffled (seed 123 + coder letter). Week-1 files = first 667 rows of each workload (verified) | done Sep 15; superseded by 15; re-run check |
+| 14 | `14_assign_placebo.py` | Placebo assignment | done Sep 16; superseded by 15; re-run check |
 | 15 | `15_rebuild_reduced_design.py` | Reduced 8,000-sentence design; every sentence = Jared + 1 student. Test: `tests/test_15_rebuild_reduced_design.py` | done (Nov 23); audited Nov 23 |
 | 16 | `16_release_reduced_design.py` | One-time release of 15's files to coder Dropbox folders | done (Nov 30 schedule) |
 | — | `admin/carryover_old_partial.py` | One-time admin step after 16: copies a student's codes from an old week_02 coded offline into their new files (rows still assigned to them), flags v2.6 rechecks; refuses if the student has started. Test: `tests/test_carryover_extra_pairs.py` | applied Nov 23 |
@@ -77,6 +85,7 @@ exists; **re-run** = built and run on the earlier labels, must re-run once step 
 | 19c | `19c_lock_gold_split.py` | Locks 400 dev / 1,456 sealed rows of the 1,856 gold rows (stratum × period, seed 123); sealed = LLM test fold + DSL human sample; `p_sealed` per row. Checksum in `docs/gold_split_lock.md`. Test: `tests/test_19c_lock_gold_split.py` | done Dec 3; re-run reproduces the split byte for byte |
 | 19d | `19d_ingest_josh_supp.py` | Josh's offline week_02 coding + 94 carried rows → 274-row supplementary development set (outside the split; never sealed or DSL); Jared's blind double-coding file. Test: `tests/test_19d_ingest_josh_supp.py` | done Dec 3 |
 | 19e | `19e_lock_gold.py` | Freeze adjudicated gold set + confusion matrices | planned |
+| — | `admin/naive_prepost_check.py` | Exploratory naive pre/post + DiD on gold labels, per target and combined side (writes nothing; unweighted, not an estimate) | Dec 4 |
 | **4_classify** | | | |
 | 20 | `20_gate_train.py` | Train relevance gate on gold (seed 123) | planned |
 | 21 | `21_gate_infer.py` | Gate over full one-sentence corpus | planned |
@@ -115,6 +124,23 @@ exists; **re-run** = built and run on the earlier labels, must re-run once step 
 Repo layout: `code/` (pipeline), `code/slurm/` (Roar jobs), `config/` (environments,
 paths), `inputs/` (feed lists), `docs/` (audit prompts, notes), `tests/`, `archive/`.
 
+## Reproducibility and provenance
+Details in `docs/provenance.md`.
+- **Frozen inputs.** sha256 of 29 corpus, topic, frame, sample and assignment files on Roar
+  (`docs/provenance_checksums_20261203.sha256`; job `code/slurm/provenance_checksums.sbatch`).
+  BERTopic topic IDs change on refit, so the frozen corpus and topic files are the replication point.
+- **Seeded steps.** Every sampling and assignment step uses seed 123 (13–14: 123 + coder letter).
+- **Re-run checks.** `code/slurm/repro_check_09_14.sbatch` re-runs 09–14 into a scratch folder,
+  compares every output with the checksums and records the Roar environment. Steps 10–11 exclude
+  sentences already in earlier label sheets, so the re-run restricts that list to files that existed
+  at each step's original run (`REPRO_ASOF`). Steps 15, 19a and 19c were re-run on copies of their
+  inputs and reproduced the released files exactly; 19d is deterministic.
+- **Verified by hand.** Week-1 files equal the first 667 rows of each step-13 workload (hash match).
+- **Human choices** (not re-runnable; recorded): Week-1 blanks left by students, Josh's offline coding
+  (positions, 2 skips; `coder_review/_admin/supp_dev_josh_v1.csv`), manual uploads (checksums in `_admin`).
+- **Environments.** Human-coding steps pinned in `config/env_human_coding.txt`; the Roar environment
+  for 09–14 is written by the re-run job (`environment.txt` in its scratch folder).
+
 ## Designs
 OLS / Mahalanobis-matched level comparison (H1); TWFE (`fixest`) + synthetic control
 (`quadprog` simplex weights, in-space placebo p-values) for H2/H3; Jensen-Shannon agenda
@@ -125,7 +151,7 @@ month/host fixed effects as controls. Seed 123 throughout.
 Audio, transcripts, corpora, topic models, coder files and results live on Roar Collab
 under `$COLLAB` (default `/storage/group/LiberalArts/default/jfe4_collab/podcast`) and, for
 human coding, in Dropbox (`podcast_analysis/coder_materials`, `coder_review`). See
-`config/README.md`. Data-access plan for replication: TBD.
+`config/README.md` and the Reproducibility section above. Data-access plan for replication: TBD.
 
 ## Running
 `run_all.sh` prints every step in order (dry run). `./run_all.sh --stage 5 --run` runs one
@@ -142,7 +168,9 @@ Known gaps
 - Many analysis scripts still hard-code `/storage/...` paths (to be moved to `$COLLAB`).
   `#SBATCH --output` log paths cannot use variables and stay hard-coded.
 - 01/02 slurm logs point at `/scratch` from the 2025 collection run.
-- Analysis environments are listed in `config/` but not pinned. The human-coding steps (15-19e, admin/)
-  are pinned in `config/env_human_coding.txt`.
+- Analysis environments (25–49) are listed in `config/` but not pinned. The human-coding steps
+  (15–19e, admin/) are pinned in `config/env_human_coding.txt`; 09–14 are recorded by the re-run job.
+- Gold labels in the funded shows after payment are thin (8 stance-bearing sentences per target);
+  a top-up stratum is under consideration.
 
 PI: Jared Edgerton (PSU).
