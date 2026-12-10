@@ -53,7 +53,7 @@ exists; **re-run** = built and run on the earlier labels, must re-run once step 
 
 | # | Script | Does | Status |
 |---|--------|------|--------|
-Run order in 3_human_coding: 10 → 16, then 19a → 19d (Dec 3 gold design) and 19f (Dec 4 pro-Ukraine top-up), then 17 and 18, which are
+Run order in 3_human_coding: 10 → 16, then 19a → 19d (Dec 3 gold design) and 19f → 19g (pro-Ukraine top-up), then 17 and 18, which are
 re-run every time new codes arrive, then 19e. Steps 10–14 accept `REPRO_OUT`, `REPRO_IN` and
 `REPRO_ASOF` for the re-run check only (defaults unchanged).
 
@@ -85,6 +85,7 @@ re-run every time new codes arrive, then 19e. Steps 10–14 accept `REPRO_OUT`, 
 | 19c | `19c_lock_gold_split.py` | Locks 400 dev / 1,456 sealed rows of the 1,856 gold rows (stratum × period, seed 123); sealed = LLM test fold + DSL human sample; `p_sealed` per row. Checksum in `docs/gold_split_lock.md`. Test: `tests/test_19c_lock_gold_split.py` | done Dec 3; re-run reproduces the split byte for byte |
 | 19d | `19d_ingest_josh_supp.py` | Josh's offline week_02 coding + 94 carried rows → 274-row supplementary development set (outside the split; never sealed or DSL); Jared's blind double-coding file. Test: `tests/test_19d_ingest_josh_supp.py` | done Dec 3 |
 | 19f | `19f_draw_ua_topup.py` | Pro-Ukraine top-up (v2, Dec 9): 300 rows drawn at random (seed 123) from the 1,175 non-gold main design rows that name Ukraine (NAMED-UA rule), excluding the 274 supp_dev tuning rows and rows already coded in a student file (v1 of Dec 4 included 25 supp_dev rows; superseded, never released); known inclusion probability 300/1,175 for DSL; split 65 dev / 235 sealed by stratum × period. Writes `_admin/ua_topup_v2.csv`, `ua_topup_pool_v2.csv`, `.sha256`. Release to coders is a separate step. Test: `tests/test_19f_draw_ua_topup.py` | v2 drawn Dec 9 |
+| 19g | `19g_build_ua_topup_files.py` | Coder files for the 300 top-up rows into a STAGING folder: each row to the two students who are not its `student_new` (~100 per pair, ~200 per student), hints on, shuffled; `assignment_master_v4.csv` (phase `topup`). Steps 17/18 read v4 and the `topup_ua_01` files once released; top-up units are adjudicated with gold, kept out of Jon's sample and reported as a separate ICR scope. Release into coder_materials is a separate approved step. Test: `tests/test_19g_build_ua_topup_files.py` | staged Dec 9 (due date provisional) |
 | 19e | `19e_lock_gold.py` | Freeze adjudicated gold set + confusion matrices | planned |
 | — | `admin/naive_prepost_check.py` | Exploratory naive pre/post + DiD on gold labels, per target and combined side (writes nothing; unweighted, not an estimate) | Dec 4 |
 | **4_classify** | | | |

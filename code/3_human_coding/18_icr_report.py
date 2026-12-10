@@ -83,9 +83,10 @@ assert C.code_1.isin(CODES).all() and C.code_2.isin(CODES).all(), "unexpected co
 # supplementary development pairs (step 19d) are reported separately; on-hold pairs are left out.
 if "set" in C.columns:
     SD = C[C.set == "supp_dev"].copy()
+    TP = C[C.set == "topup"].copy()                       # pro-Ukraine top-up (19f/19g), reported separately
     C = C[C.set.isin(["gold", "design"])].copy()
 else:
-    SD = C.iloc[0:0].copy()
+    SD = C.iloc[0:0].copy(); TP = C.iloc[0:0].copy()
 C["pair"] = [" + ".join(sorted(p)) for p in zip(C.coder1, C.coder2)]
 C["family"] = np.where(C.block == "placebo", "placebo", C.target)
 say(f"[1] complete pairs: {len(C)} of {len(U)} units; by family {C.family.value_counts().to_dict()}")
@@ -111,6 +112,10 @@ for pair in sorted(C.pair.unique()):
 for fam in ["russia", "ukraine"]:
     sub = SD[SD.target == fam]
     if len(sub): rows.append(dict(scope="supp_dev", group="Josh + Jared (step 19d)", target=fam, **stats(sub.code_1, sub.code_2, CODES, rng)))
+for fam in ["russia", "ukraine"]:
+    sub = TP[TP.target == fam]
+    if len(sub): rows.append(dict(scope="topup", group="pro-Ukraine top-up (step 19g)", target=fam,     # own RNG: adding the
+                                  **stats(sub.code_1, sub.code_2, CODES, np.random.default_rng(SEED))))          # top-up never shifts other CIs
 
 # ---- 2b. extra student-student pairs from old partial files (supplementary; not in the design) ----
 SP = os.path.join(ROOT, "coder_review", "adjudication", "supplementary_pairs.csv")

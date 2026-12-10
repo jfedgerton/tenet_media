@@ -39,6 +39,11 @@
 # Updated Dec 9, 2026 (decided Dec 4): Jon's sample = 200 main gold sentences, 150 that name Russia or Ukraine
 #   by the keyword rule and 50 that name neither; inclusion probabilities in the key; no hints column.
 #
+# Updated Dec 9, 2026 for the pro-Ukraine top-up (19f v2, 19g): uses assignment_master_v4.csv when it exists; each
+#   student's coder_materials/<s>/topup_ua_01_due_*.xlsx is read (required with v4); top-up units get set "topup" and
+#   their fold from ua_topup_v2.csv. They are adjudicated with the gold rows but are kept out of Jon's sample and
+#   out of the headline ICR scope (step 18 reports them separately).
+#
 # Usage: python3 17_build_adjudication.py <podcast_analysis_root>
 # Reads  coder_materials/<student>/... , coder_review/Jared/... , coder_review/_admin/assignment_master_v3.csv (or v2),
 #        coder_review/_admin/gold_split_v1.csv and supp_dev_josh_v1.csv (if present)
@@ -48,7 +53,7 @@
 # Never writes inside coder_materials.
 # Test: tests/test_17_18_adjudication_icr.py
 ###############################################################################
-import sys, os, hashlib
+import sys, os, glob, hashlib
 if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")
 import numpy as np, pandas as pd, openpyxl
 from openpyxl.styles import PatternFill, Font, Alignment
@@ -60,8 +65,11 @@ CM = os.path.join(ROOT, "coder_materials")
 CR = os.path.join(ROOT, "coder_review")
 OUT = os.path.join(CR, "adjudication")
 MASTER_V3 = os.path.join(CR, "_admin", "assignment_master_v3.csv")
-MASTER = MASTER_V3 if os.path.exists(MASTER_V3) else os.path.join(CR, "_admin", "assignment_master_v2.csv")
-V3 = MASTER == MASTER_V3
+MASTER_V4 = os.path.join(CR, "_admin", "assignment_master_v4.csv")      # v3 + pro-Ukraine top-up pairs (19g)
+MASTER = MASTER_V4 if os.path.exists(MASTER_V4) else MASTER_V3 if os.path.exists(MASTER_V3) else os.path.join(CR, "_admin", "assignment_master_v2.csv")
+V3 = MASTER in (MASTER_V3, MASTER_V4)
+V4 = MASTER == MASTER_V4
+TOPUP = os.path.join(CR, "_admin", "ua_topup_v2.csv")
 SPLIT = os.path.join(CR, "_admin", "gold_split_v1.csv")
 SUPP = os.path.join(CR, "_admin", "supp_dev_josh_v1.csv")
 KEY = os.path.join(CR, "_admin", "adjudication_key.csv")
@@ -90,6 +98,10 @@ for s in ["Emily", "Josh", "Pam"]:
                 (s, week(s, "week_04_due_2026-12-18.xlsx"), "main", True),
                 (s, week(s, "week_05_due_2027-01-08.xlsx"), "placebo", True),
                 (s, f"coder_materials/{s}/gold_01_due_2026-12-14.xlsx", "main", V3)]
+    tu = sorted(glob.glob(os.path.join(ROOT, f"coder_materials/{s}/topup_ua_01_due_*.xlsx")))
+    assert len(tu) <= 1, f"several top-up files for {s}: {tu}"
+    if V4: assert tu, f"master v4 in use but {s} has no topup_ua_01 file"
+    if tu: SOURCES.append((s, os.path.relpath(tu[0], ROOT), "main", V4))
 SOURCES += [("Jared", "coder_review/Jared/jared_TG_A_complete_week1_pairs.xlsx", "main", True),
             ("Jared", "coder_review/Jared/jared_SUPP_josh_double_code.xlsx", "main", False),   # before the old batches
             ("Jared", "coder_review/Jared/jared_TG_B_union_new.xlsx", "main", False),
@@ -135,9 +147,15 @@ MI = M.set_index("row_id")
 supp_ids = set(pd.read_csv(SUPP).row_id) if os.path.exists(SUPP) else set()
 assert supp_ids <= set(MI.index), "supp_dev row not in master"
 fold_of = dict(zip(*pd.read_csv(SPLIT)[["row_id", "fold"]].values.T)) if os.path.exists(SPLIT) else {}
+if V4:
+    TU = pd.read_csv(TOPUP)
+    assert set(TU.row_id) == set(MI.index[MI.phase == "topup"]), "master v4 top-up rows differ from ua_topup_v2.csv"
+    assert not set(TU.row_id) & set(fold_of) and not set(TU.row_id) & supp_ids
+    fold_of.update(dict(zip(TU.row_id, TU.fold)))
 def set_of(r):
     if not V3: return "design"
     if MI.at[r, "phase"] == "gold": return "gold"
+    if MI.at[r, "phase"] == "topup": return "topup"
     return "supp_dev" if r in supp_ids else "on_hold"
 if V3: assert not any(MI.at[r, "phase"] == "gold" for r in supp_ids), "supp_dev row is a gold row"
 say(f"[1] master: {os.path.basename(MASTER)}, {len(M)} rows; status {M.status.value_counts().to_dict()}; "
