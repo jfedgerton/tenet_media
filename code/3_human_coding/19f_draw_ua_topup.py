@@ -12,8 +12,14 @@
 # Sentence text comes from the released student main files (week_02-04, now in _on_hold/), which step 16
 # wrote from the checksummed samples. This script writes nothing into coder_materials (release is separate).
 #
+# v2 (Dec 9, 2026): the v1 draw (Dec 4) included 25 rows from the supplementary dev set (Josh + Jared, step 19d),
+# which is the LLM tuning set; a tuning row must never sit in dev or sealed. Nothing from v1 was released or coded.
+# v2 excludes from the pool (a) every supp_dev row and (b) every row that already carries a filled code in any
+# student file (on-hold weeks 02-04, Josh's week_02_OFFLINE, any week_02_OLD_partial), then redraws with the same
+# rule and seed. The v1 files stay in _admin as a record (superseded).
+#
 # Usage: python3 19f_draw_ua_topup.py <podcast_analysis_root>
-# Writes coder_review/_admin/ua_topup_v1.csv, ua_topup_pool_v1.csv, ua_topup_v1.sha256.
+# Writes coder_review/_admin/ua_topup_v2.csv, ua_topup_pool_v2.csv, ua_topup_v2.sha256.
 # Test: tests/test_19f_draw_ua_topup.py
 ###############################################################################
 import sys, os, glob, hashlib
@@ -28,13 +34,17 @@ SEED, N = 123, 300
 N_DEV = round(N * 400 / 1856)                     # 65, same dev share as the locked gold split
 CUT = pd.Timestamp("2023-10-01")
 ADMIN = os.path.join(ROOT, "coder_review", "_admin")
-OUT, POOL_OUT, SHA = (os.path.join(ADMIN, f) for f in ["ua_topup_v1.csv", "ua_topup_pool_v1.csv", "ua_topup_v1.sha256"])
+OUT, POOL_OUT, SHA = (os.path.join(ADMIN, f) for f in ["ua_topup_v2.csv", "ua_topup_pool_v2.csv", "ua_topup_v2.sha256"])
 for f in [OUT, POOL_OUT, SHA]: assert not os.path.exists(f), f"{f} exists; the top-up is drawn once, never re-drawn"
 MASTER = os.path.join(ADMIN, "assignment_master_v3.csv")
 SPLIT = os.path.join(ADMIN, "gold_split_v1.csv")
 TEXT = sorted(f for s in ["Emily", "Josh", "Pam"] for w in ["02", "03", "04"]
               for f in glob.glob(os.path.join(ROOT, f"coder_materials/{s}/_on_hold/week_{w}_due_*.xlsx")))
 assert len(TEXT) == 9, f"expected 9 released student main files (3 students x weeks 02-04), found {len(TEXT)}: {TEXT}"
+SUPP = os.path.join(ADMIN, "supp_dev_josh_v1.csv")
+assert os.path.exists(SUPP), "supp_dev_josh_v1.csv missing: the tuning set must be excluded from the pool"
+EXTRA = sorted(glob.glob(os.path.join(ROOT, "coder_materials/Josh/_on_hold/week_02_OFFLINE*.xlsx")) +
+               glob.glob(os.path.join(ROOT, "coder_materials/*/week_02_OLD_partial.xlsx")))
 rng = np.random.default_rng(SEED)
 
 # ---- 1. pool: non-gold main design rows ---------------------------------------------
@@ -44,7 +54,16 @@ S = pd.read_csv(SPLIT, dtype=str, keep_default_na=False)
 assert len(S) == 1856 and S.row_id.is_unique
 cand = M[(M.status == "SJ_new") & (M.block == "main")].row_id
 assert not cand.isin(S.row_id).any(), "a gold row is marked SJ_new"
-print(f"[1] non-gold main design rows: {len(cand)}")
+supp = set(pd.read_csv(SUPP, dtype=str).row_id)
+coded = set()
+for f in TEXT + EXTRA:
+    d = pd.read_excel(f, sheet_name=0)
+    filled = d[[c for c in ["stance_russia", "stance_ukraine"] if c in d.columns]].notna().any(axis=1)
+    if "uncodable" in d.columns: filled |= d.uncodable.notna()
+    coded |= set(d.row_id[filled])
+n0 = len(cand)
+cand = cand[~cand.isin(supp) & ~cand.isin(coded)]
+print(f"[1] non-gold main design rows: {n0}; excluded {n0 - len(cand)} (supp_dev or already coded); kept {len(cand)}")
 
 # ---- 2. text from the released student files ------------------------------------------
 W = pd.concat([pd.read_excel(f, sheet_name="main")[["row_id", "stratum", "show", "date", "sentence"]] for f in TEXT])

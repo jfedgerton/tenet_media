@@ -26,7 +26,7 @@ def build(root, conflict=False, drop_text=False, small=False):
     M.to_csv(os.path.join(root, "coder_review/_admin/assignment_master_v3.csv"), index=False)
     pd.DataFrame({"row_id": gold_ids, "fold": "sealed"}).to_csv(os.path.join(root, "coder_review/_admin/gold_split_v1.csv"), index=False)
     newmain = base[base.row_id.isin(M[(M.status == "SJ_new") & (M.block == "main")].row_id)]
-    if drop_text: newmain = newmain.iloc[1:]
+    if drop_text: newmain = newmain.drop(newmain.index[500])
     k = 0
     for s in STUD:
         for w in ["02", "03", "04"]:
@@ -36,16 +36,22 @@ def build(root, conflict=False, drop_text=False, small=False):
             f = os.path.join(root, f"coder_materials/{s}/_on_hold/week_{w}_due_2026-12-0{k}.xlsx")
             os.makedirs(os.path.dirname(f), exist_ok=True)
             part.to_excel(f, sheet_name="main", index=False)
-    # decoy that must be ignored
-    newmain.iloc[:50].assign(sentence="Kyiv decoy").to_excel(os.path.join(root, "coder_materials/Josh/_on_hold/week_02_OFFLINE.xlsx.xlsx"), sheet_name="main", index=False)
-    return base, M
+    # Josh's offline file: text must be ignored; its 40 CODED rows must leave the pool
+    off = newmain.iloc[:50].assign(sentence="Kyiv decoy").copy(); off["stance_russia"] = None
+    off.loc[off.index[:40], "stance_russia"] = "neutral"
+    off.to_excel(os.path.join(root, "coder_materials/Josh/_on_hold/week_02_OFFLINE.xlsx.xlsx"), sheet_name="main", index=False)
+    # supp_dev (tuning set): 60 rows that must leave the pool
+    supp = newmain.row_id.iloc[100:160]
+    pd.DataFrame({"row_id": supp}).to_csv(os.path.join(root, "coder_review/_admin/supp_dev_josh_v1.csv"), index=False)
+    excluded = set(off.row_id.iloc[:40]) | set(supp)
+    return base, M, excluded
 
 def run(root, *flags): return subprocess.run([sys.executable, *flags, SCRIPT, root], capture_output=True, text=True)
 A = "coder_review/_admin/"
 
-root = tempfile.mkdtemp(); base, M = build(root)
+root = tempfile.mkdtemp(); base, M, EXCL = build(root)
 p = run(root); assert p.returncode == 0, p.stderr[-2000:]
-T = pd.read_csv(os.path.join(root, A + "ua_topup_v1.csv")); P = pd.read_csv(os.path.join(root, A + "ua_topup_pool_v1.csv"))
+T = pd.read_csv(os.path.join(root, A + "ua_topup_v2.csv")); P = pd.read_csv(os.path.join(root, A + "ua_topup_pool_v2.csv"))
 eligible = set(M[(M.status == "SJ_new") & (M.block == "main")].row_id)
 b = base.set_index("row_id")
 assert len(T) == 300 and T.row_id.is_unique and set(T.row_id) <= set(P.row_id) <= eligible
@@ -53,8 +59,10 @@ assert not set(P.row_id) & set(pd.read_csv(os.path.join(root, A + "gold_split_v1
 assert all("kyiv" in b.at[r, "sentence"].lower() or "ukrain" in b.at[r, "sentence"].lower() or "zelensky" in b.at[r, "sentence"].lower()
            or "crimea" in b.at[r, "sentence"].lower() for r in P.row_id), "non-Ukraine row in pool"
 assert "rc_0007" not in set(P.row_id) or "kyivstar" not in b.at["rc_0007", "sentence"]
-exp_pool = {r for r in eligible if r in b.index and any(k in b.at[r, "sentence"].lower() for k in ["kyiv again", "ukrain", "zelensky", "crimea"])}
+exp_pool = {r for r in eligible if r in b.index and r not in EXCL and any(k in b.at[r, "sentence"].lower() for k in ["kyiv again", "ukrain", "zelensky", "crimea"])}
 assert set(P.row_id) == exp_pool, (len(P), len(exp_pool))
+assert not set(P.row_id) & EXCL, "supp_dev or already-coded row in the pool"
+assert len(EXCL & {r for r in eligible if "kyiv again" in b.at[r, "sentence"].lower()}) > 5, "test must exclude some eligible rows"
 assert np.allclose(P.p_drawn, 300 / len(P)) and P.drawn.sum() == 300 and set(P.row_id[P.drawn]) == set(T.row_id)
 assert (T.fold == "dev").sum() == 65 and (T.fold == "sealed").sum() == 235
 exp_period = np.where(pd.to_datetime(T.date) >= pd.Timestamp("2023-10-01"), "post", "pre")
@@ -68,14 +76,14 @@ p2 = run(root); assert p2.returncode != 0 and "never re-drawn" in p2.stderr
 root2 = tempfile.mkdtemp()
 shutil.copytree(os.path.join(root, "coder_materials"), os.path.join(root2, "coder_materials"))
 os.makedirs(os.path.join(root2, A))
-for f in ["assignment_master_v3.csv", "gold_split_v1.csv"]: shutil.copy(os.path.join(root, A + f), os.path.join(root2, A))
+for f in ["assignment_master_v3.csv", "gold_split_v1.csv", "supp_dev_josh_v1.csv"]: shutil.copy(os.path.join(root, A + f), os.path.join(root2, A))
 assert run(root2).returncode == 0
-for f in ["ua_topup_v1.csv", "ua_topup_pool_v1.csv"]:
+for f in ["ua_topup_v2.csv", "ua_topup_pool_v2.csv"]:
     assert open(os.path.join(root, A + f)).read() == open(os.path.join(root2, A + f)).read(), f
 # negatives
 r3 = tempfile.mkdtemp(); build(r3, conflict=True); p3 = run(r3); assert p3.returncode != 0 and "disagree" in p3.stderr, p3.stderr[-400:]
 r4 = tempfile.mkdtemp(); build(r4, drop_text=True); p4 = run(r4); assert p4.returncode != 0 and "no text" in p4.stderr, p4.stderr[-400:]
 r5 = tempfile.mkdtemp(); build(r5, small=True); p5 = run(r5); assert p5.returncode != 0 and "smaller than N" in p5.stderr, p5.stderr[-400:]
-r6 = tempfile.mkdtemp(); build(r6); p6 = run(r6, "-O"); assert p6.returncode != 0 and not os.path.exists(os.path.join(r6, A + "ua_topup_v1.csv"))
+r6 = tempfile.mkdtemp(); build(r6); p6 = run(r6, "-O"); assert p6.returncode != 0 and not os.path.exists(os.path.join(r6, A + "ua_topup_v2.csv"))
 for r in [root, root2, r3, r4, r5, r6]: shutil.rmtree(r)
 print("ALL OK")
