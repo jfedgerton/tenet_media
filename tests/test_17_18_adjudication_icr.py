@@ -60,6 +60,8 @@ expected = {}                               # (coder, row, target) -> code that 
 a1_row = None
 for coder, rel, sheet in files:
     d = pd.read_excel(f"{R}/{rel}", sheet_name=sheet)
+    if sheet == "main":                                     # every 3rd main row names a target (keyword rule), same in every file
+        d["sentence"] = [("Putin and Kyiv " + str(x)) if int(str(r)[-4:]) % 3 == 0 else str(x) for r, x in zip(d.row_id, d.sentence)]
     for c in ("stance_russia", "stance_ukraine", "stance"):
         if c in d.columns: d[c] = d[c].astype(object)
     for i, r in enumerate(d.row_id):
@@ -146,7 +148,7 @@ for sh in ("main", "placebo"):
     for i in range(2, ws.max_row + 1):
         if ws.cell(row=i, column=fi).value is None: ws.cell(row=i, column=fi, value=ws.cell(row=i, column=ai).value)
         if ws.cell(row=i, column=ri).value is None: ws.cell(row=i, column=ri, value="Other (see notes)")
-ws = wb["placebo"]; ws.cell(row=2, column=[c.value for c in ws[1]].index("rule") + 1).value = None   # cell(value=None) is a no-op
+ws = wb["main"]; ws.cell(row=2, column=[c.value for c in ws[1]].index("rule") + 1).value = None   # cell(value=None) is a no-op
 wb.save(SH)
 assert run(S17).returncode == 0
 U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
@@ -154,26 +156,33 @@ assert (U.final_status == "pending").sum() == 1
 assert "final_code_without_rule" in set(pd.read_csv(f"{R}/coder_review/adjudication/problems.csv").kind)
 JON = f"{R}/coder_review/adjudication/jon_audit_sample.xlsx"
 assert not os.path.exists(JON), "Jon sample drawn while a row was pending"
-wb = openpyxl.load_workbook(SH); ws = wb["placebo"]; ws.cell(row=2, column=[c.value for c in ws[1]].index("rule") + 1, value="Other (see notes)"); wb.save(SH)
+wb = openpyxl.load_workbook(SH); ws = wb["main"]; ws.cell(row=2, column=[c.value for c in ws[1]].index("rule") + 1, value="Other (see notes)"); wb.save(SH)
 assert run(S17).returncode == 0
-J = pd.read_excel(JON)
-assert len(J) == 200 and not J.duplicated(["row_id", "target"]).any()
-assert not set(J.columns) & {"code_A", "code_B", "final_code", "rule", "notes"}, "Jon's file is not blind"
+J = pd.read_excel(JON, sheet_name="main")
+assert J.row_id.is_unique and len(J) == 200, len(J)
+assert not set(J.columns) & {"code_A", "code_B", "final_code", "rule", "hints", "kw_stratum", "p_incl"}, "Jon's file is not blind"
+assert J[["stance_russia", "stance_ukraine"]].isna().all().all() and "sentence" in J.columns
+assert (M.loc[J.row_id, "block"] == "main").all(), "placebo row in Jon's sample"
 JK = pd.read_csv(f"{R}/coder_review/_admin/jon_audit_key.csv")
-assert list(zip(JK.row_id, JK.target)) == list(zip(J.row_id, J.target)) and JK.final_code.notna().all()
-fam = np.where(J.target.isin(["russia", "ukraine"]), J.target, "placebo")
+assert set(JK.row_id) == set(J.row_id) and JK[["final_russia", "final_ukraine"]].notna().all().all()
+named = J.sentence.str.contains("Putin and Kyiv")
+assert named.sum() == 150 and (~named).sum() == 50, named.sum()
+assert (JK.set_index("row_id").loc[J.row_id[named], "kw_stratum"] == "named").all()
 U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
-F = U[U.final_status.isin(["agreed", "adjudicated"])]                      # drawn from ALL final gold units
-share = pd.Series(np.where(F.target.isin(["russia", "ukraine"]), F.target, "placebo")).value_counts(normalize=True)
-got = pd.Series(fam).value_counts()
-assert all(abs(got[f] - 200 * share[f]) <= 1 for f in share.index), (got.to_dict(), share.to_dict())
-assert (JK.final_status == "agreed").any() and (JK.final_status == "adjudicated").any() or len(F[F.final_status == "adjudicated"]) < 20
+mainrows = sorted(U.loc[U.block == "main", "row_id"].unique())          # all complete in this test
+n_named = sum(int(r[-4:]) % 3 == 0 for r in mainrows)
+pk = JK.set_index("kw_stratum").p_incl.groupby(level=0).first()
+assert abs(pk["named"] - 150 / n_named) < 1e-12 and abs(pk["not_named"] - 50 / (len(mainrows) - n_named)) < 1e-12, pk.to_dict()
+for r in JK.row_id[:20]:
+    fr = U[(U.row_id == r)].set_index("target").final_code
+    assert JK.set_index("row_id").at[r, "final_russia"] == fr["russia"] and JK.set_index("row_id").at[r, "final_ukraine"] == fr["ukraine"]
+got = JK.kw_stratum.value_counts()
 h = hashlib.sha256(open(JON, "rb").read()).hexdigest()
 assert run(S17).returncode == 0 and hashlib.sha256(open(JON, "rb").read()).hexdigest() == h, "Jon sample redrawn"
 kb = open(f"{R}/coder_review/_admin/jon_audit_key.csv").read(); os.remove(f"{R}/coder_review/_admin/jon_audit_key.csv")
 p_ = run(S17); assert p_.returncode != 0 and "never redraw" in p_.stderr, "missing Jon key must stop 17"
 open(f"{R}/coder_review/_admin/jon_audit_key.csv", "w").write(kb)
-print(f"[3d] rule required; Jon sample waits for completion, then 200 rows {got.to_dict()} drawn once")
+print(f"[3d] rule required; Jon sample waits for completion, then 200 sentences {got.to_dict()} drawn once (keyword strata, blind, no hints)")
 
 # ---- 4. 18 checks: alpha vs the krippendorff package, straight from the files ----------------
 p = run(S18); assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-3000:]

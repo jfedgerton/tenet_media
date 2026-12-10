@@ -22,8 +22,8 @@
 #     computer). Rows still assigned to that student were carried into the new files by
 #     admin/carryover_old_partial.py and are skipped; rows now assigned to another student + Jared become
 #     extra student-student pairs (supplementary_pairs.csv) for step 18 only, never final labels.
-#   - Jon Green's audit sample (200 units, spread across Russia / Ukraine / placebo in proportion) is drawn
-#     once, only when nothing in scope is pending or incomplete, and is never redrawn.
+#   - Jon Green's blind sample is drawn once, only when nothing in scope is pending or incomplete, and is
+#     never redrawn (design updated Dec 9; see section 8).
 # Updated Dec 3, 2026 for the gold design (steps 19a-19d)
 #   - Uses assignment_master_v3.csv when it exists (else v2). Students' week_02-05 files are read from
 #     coder_materials/<s>/ or coder_materials/<s>/_on_hold/ (step 19b moved them). New sources: each student's
@@ -33,9 +33,11 @@
 #   - Every unit gets a set: gold (phase gold in v3), supp_dev (step 19d manifest), on_hold, or design (v2).
 #     Gold units also get their fold (dev / sealed) from gold_split_v1.csv. The sheet lists dev rows first,
 #     then supp_dev, then sealed, so the PI can adjudicate dev rows first.
-#   - Jon's sample is drawn from ALL gold units with a final label (agreed or adjudicated), not only from
+#   - Jon's sample is drawn from ALL gold sentences with final labels (agreed or adjudicated), not only from
 #     disagreements, so his blind agreement estimates the reliability of the gold labels. His file is BLIND:
 #     sentence and context only; codes and decisions go to _admin/jon_audit_key.csv.
+# Updated Dec 9, 2026 (decided Dec 4): Jon's sample = 200 main gold sentences, 150 that name Russia or Ukraine
+#   by the keyword rule and 50 that name neither; inclusion probabilities in the key; no hints column.
 #
 # Usage: python3 17_build_adjudication.py <podcast_analysis_root>
 # Reads  coder_materials/<student>/... , coder_review/Jared/... , coder_review/_admin/assignment_master_v3.csv (or v2),
@@ -66,7 +68,6 @@ KEY = os.path.join(CR, "_admin", "adjudication_key.csv")
 JON_KEY = os.path.join(CR, "_admin", "jon_audit_key.csv")
 SHEET = os.path.join(OUT, "adjudication_sheet.xlsx")
 JON = os.path.join(OUT, "jon_audit_sample.xlsx")
-JON_N = 200
 CODES = ["positive", "neutral", "negative", "unmentioned", "uncodable"]
 STANCES = CODES[:4]
 
@@ -381,8 +382,15 @@ U.to_csv(os.path.join(OUT, "adjudicated_final.csv"), index=False)
 say(f"[7] final status: {U.final_status.value_counts().to_dict()}")
 
 # ---- 8. Jon's blind sample (once, when nothing in scope is pending or incomplete) -------------------
-# Scope = gold units (v3) or all units (v2). Drawn from every unit with a final label, agreed or adjudicated.
-SC = U[U.set.isin(["gold", "design"])]
+# Decided Dec 4, 2026: Jon codes 200 gold SENTENCES (both targets, like the coders), stratified by the
+# deterministic keyword rule (coding_hints RU / UA, the NAMED-RU / NAMED-UA hint rule): 150 sentences that
+# name Russia or Ukraine, 50 that name neither. Stratifying on the keyword rule, not on the adjudicated
+# labels, keeps the sample independent of the labels Jon is checking. Inclusion probability per stratum is
+# written to the key so alpha can be weighted back to the gold mix. Jon's file has no hints column and no
+# codes or decisions. Scope = main gold rows (v3) or main design rows (v2); placebo rows are excluded
+# (placebo plan is an open problem, Dec 4). A sentence is eligible when both of its units have a final label.
+JON_STRATA = {"named": 150, "not_named": 50}
+SC = U[U.set.isin(["gold", "design"]) & (U.block == "main")]
 if os.path.exists(JON) or os.path.exists(JON_KEY):
     assert os.path.exists(JON) and os.path.exists(JON_KEY), "Jon sample or its key is missing: never redraw; restore it"
     say("[8] Jon sample already drawn; not redrawn")
@@ -390,28 +398,43 @@ elif (SC.final_status.isin(["pending", "incomplete"])).any():
     say(f"[8] Jon sample waits until every gold unit is coded and adjudicated "
         f"({int((SC.final_status == 'pending').sum())} pending, {int((SC.final_status == 'incomplete').sum())} incomplete)")
 else:
-    A = SC[SC.final_status.isin(["agreed", "adjudicated"])].copy()
-    for k2 in ["show", "date", "prev_sentence", "sentence", "next_sentence"]:
-        A[k2] = [ctx[r][k2] for r in A.row_id]
-    A["family"] = np.where(A.block == "placebo", "placebo", A.target)
-    k = min(JON_N, len(A))
-    share = A.family.value_counts().sort_index() * k / len(A)
-    alloc = np.floor(share).astype(int)
-    for f in (share - alloc).sort_values(ascending=False).index[: k - alloc.sum()]: alloc[f] += 1
+    _d = os.path.dirname(os.path.abspath(__file__))
+    sys.path[:0] = [os.path.join(_d, "admin"), _d]
+    from coding_hints import RU as _RU, UA as _UA
+    W = SC.pivot(index="row_id", columns="target", values="final_code")
+    St = SC.pivot(index="row_id", columns="target", values="final_status")
+    assert W.notna().all().all() and set(W.columns) == {"russia", "ukraine"}
+    A = pd.DataFrame({"row_id": sorted(W.index)})
+    A["sentence_txt"] = [str(ctx[r]["sentence"] or "") for r in A.row_id]
+    A["kw_stratum"] = np.where([bool(_RU.search(s) or _UA.search(s)) for s in A.sentence_txt], "named", "not_named")
+    size = A.kw_stratum.value_counts().reindex(list(JON_STRATA), fill_value=0)
+    take = {s: min(n, int(size[s])) for s, n in JON_STRATA.items()}
+    if any(take[s] < JON_STRATA[s] for s in JON_STRATA):
+        problems.append(dict(kind="jon_stratum_short", coder="", file="jon_audit_sample.xlsx", row_id="", target="",
+                             value=f"wanted {JON_STRATA}, available {size.to_dict()}"))
     rng = np.random.default_rng(SEED); pick = []
-    for f in sorted(alloc.index):
-        keys = sorted(zip(A.row_id[A.family == f], A.target[A.family == f]))
-        idx = rng.choice(len(keys), alloc[f], replace=False)
-        pick += [keys[i] for i in sorted(idx)]
-    S = A.set_index(["row_id", "target"]).loc[pick].reset_index()
-    keyc = S[["row_id", "target", "final_code", "final_status", "rule", "set", "fold"]]
-    S = S[["row_id", "target", "show", "date", "prev_sentence", "sentence", "next_sentence"]].copy()
-    S["jon_code"] = None; S["jon_uncodable"] = None; S["jon_notes"] = None       # BLIND: no codes or decisions shown
-    assert len(S) == k and S.set_index(["row_id", "target"]).index.is_unique
+    for s in JON_STRATA:                                       # fixed stratum order, sorted ids -> reproducible
+        ids = sorted(A.row_id[A.kw_stratum == s])
+        idx = rng.choice(len(ids), take[s], replace=False)
+        pick += [ids[i] for i in sorted(idx)]
+    S = A.set_index("row_id").loc[pick].reset_index()
+    S["p_incl"] = [take[s] / size[s] for s in S.kw_stratum]
+    keyc = pd.DataFrame({"row_id": S.row_id, "kw_stratum": S.kw_stratum, "p_incl": S.p_incl,
+                         "final_russia": [W.at[r, "russia"] for r in S.row_id], "final_ukraine": [W.at[r, "ukraine"] for r in S.row_id],
+                         "status_russia": [St.at[r, "russia"] for r in S.row_id], "status_ukraine": [St.at[r, "ukraine"] for r in S.row_id],
+                         "set": [MI.at[r, "phase"] if V3 else "design" for r in S.row_id], "fold": [fold_of.get(r, "") for r in S.row_id]})
+    J = pd.DataFrame({"row_id": S.row_id})
+    for k2 in ["show", "date", "prev_sentence", "sentence", "next_sentence"]:
+        J[k2] = [ctx[r][k2] for r in J.row_id]
+    for k2 in ["stance_russia", "stance_ukraine", "historical", "uncodable", "confidence", "notes"]:
+        J[k2] = None                                           # BLIND: no codes, decisions or hints
+    J = J.sample(frac=1, random_state=SEED).reset_index(drop=True)   # strata not visible from row order
+    assert J.row_id.is_unique and len(J) == sum(take.values()) and set(J.row_id) == set(keyc.row_id)
+    assert not set(J.columns) & {"hints", "final_code", "code_A", "code_B", "rule", "kw_stratum", "p_incl"}
     assert_outside_cm(JON); assert_outside_cm(JON_KEY)
     with open(JON_KEY, "x") as fh: keyc.to_csv(fh, index=False)
-    with open(JON, "xb") as fh: S.to_excel(fh, index=False)
-    say(f"[8] Jon blind sample drawn: {k} units {alloc.to_dict()}")
+    with open(JON, "xb") as fh: J.to_excel(fh, index=False, sheet_name="main")
+    say(f"[8] Jon blind sample drawn: {len(J)} sentences {take} from strata {size.to_dict()}")
 
 pd.DataFrame(problems, columns=["kind", "coder", "file", "row_id", "target", "value"]).to_csv(os.path.join(OUT, "problems.csv"), index=False)
 if problems:
