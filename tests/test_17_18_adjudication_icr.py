@@ -159,16 +159,19 @@ assert not os.path.exists(JON), "Jon sample drawn while a row was pending"
 wb = openpyxl.load_workbook(SH); ws = wb["main"]; ws.cell(row=2, column=[c.value for c in ws[1]].index("rule") + 1, value="Other (see notes)"); wb.save(SH)
 assert run(S17).returncode == 0
 J = pd.read_excel(JON, sheet_name="main")
-assert J.row_id.is_unique and len(J) == 200, len(J)
-assert not set(J.columns) & {"code_A", "code_B", "final_code", "rule", "hints", "kw_stratum", "p_incl"}, "Jon's file is not blind"
+assert J.jon_id.is_unique and len(J) == 200, len(J)
+assert list(J.jon_id) == [f"jon_{i:03d}" for i in range(1, 201)], "jon ids must be opaque and sequential"
+assert not set(J.columns) & {"row_id", "code_A", "code_B", "final_code", "rule", "hints", "kw_stratum", "p_incl"}, "Jon's file is not blind"
 assert J[["stance_russia", "stance_ukraine"]].isna().all().all() and "sentence" in J.columns
-assert (M.loc[J.row_id, "block"] == "main").all(), "placebo row in Jon's sample"
 JK = pd.read_csv(f"{R}/coder_review/_admin/jon_audit_key.csv")
-assert set(JK.row_id) == set(J.row_id) and JK[["final_russia", "final_ukraine"]].notna().all().all()
+assert list(JK.jon_id) == list(J.jon_id) and JK.row_id.is_unique, "key must map jon_id -> row_id in file order"
+J["row_id"] = J.jon_id.map(JK.set_index("jon_id").row_id)
+assert (M.loc[J.row_id, "block"] == "main").all(), "placebo row in Jon's sample"
+assert JK[["final_russia", "final_ukraine"]].notna().all().all()
+U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
 named = J.sentence.str.contains("Putin and Kyiv")
 assert named.sum() == 150 and (~named).sum() == 50, named.sum()
 assert (JK.set_index("row_id").loc[J.row_id[named], "kw_stratum"] == "named").all()
-U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
 mainrows = sorted(U.loc[U.block == "main", "row_id"].unique())          # all complete in this test
 n_named = sum(int(r[-4:]) % 3 == 0 for r in mainrows)
 pk = JK.set_index("kw_stratum").p_incl.groupby(level=0).first()
@@ -177,11 +180,17 @@ for r in JK.row_id[:20]:
     fr = U[(U.row_id == r)].set_index("target").final_code
     assert JK.set_index("row_id").at[r, "final_russia"] == fr["russia"] and JK.set_index("row_id").at[r, "final_ukraine"] == fr["ukraine"]
 got = JK.kw_stratum.value_counts()
+MARK = f"{R}/coder_review/_admin/jon_audit_drawn.sha256"
+assert os.path.exists(MARK), "Jon draw marker missing"
 h = hashlib.sha256(open(JON, "rb").read()).hexdigest()
 assert run(S17).returncode == 0 and hashlib.sha256(open(JON, "rb").read()).hexdigest() == h, "Jon sample redrawn"
 kb = open(f"{R}/coder_review/_admin/jon_audit_key.csv").read(); os.remove(f"{R}/coder_review/_admin/jon_audit_key.csv")
 p_ = run(S17); assert p_.returncode != 0 and "never redraw" in p_.stderr, "missing Jon key must stop 17"
 open(f"{R}/coder_review/_admin/jon_audit_key.csv", "w").write(kb)
+jb = open(JON, "rb").read(); os.remove(JON); os.remove(f"{R}/coder_review/_admin/jon_audit_key.csv")   # review item 9
+p_ = run(S17); assert p_.returncode != 0 and "never redraw" in p_.stderr, "deleting both Jon files must not trigger a redraw"
+open(JON, "wb").write(jb); open(f"{R}/coder_review/_admin/jon_audit_key.csv", "w").write(kb)
+assert run(S17).returncode == 0
 print(f"[3d] rule required; Jon sample waits for completion, then 200 sentences {got.to_dict()} drawn once (keyword strata, blind, no hints)")
 
 # ---- 4. 18 checks: alpha vs the krippendorff package, straight from the files ----------------

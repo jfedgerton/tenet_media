@@ -38,12 +38,28 @@ def build(root, conflict=False, drop_text=False, small=False):
             part.to_excel(f, sheet_name="main", index=False)
     # Josh's offline file: text must be ignored; its 40 CODED rows must leave the pool
     off = newmain.iloc[:50].assign(sentence="Kyiv decoy").copy(); off["stance_russia"] = None
+    off["stance_ukraine"] = None; off["uncodable"] = None
     off.loc[off.index[:40], "stance_russia"] = "neutral"
-    off.to_excel(os.path.join(root, "coder_materials/Josh/_on_hold/week_02_OFFLINE.xlsx.xlsx"), sheet_name="main", index=False)
+    # review item 3: Ukraine-named eligible rows coded ONLY stance_ukraine, or ONLY uncodable, must leave the pool
+    ua_rows = newmain[newmain.sentence.str.contains("Kyiv again") & ~newmain.row_id.isin(off.row_id)
+                      & ~newmain.row_id.isin(newmain.row_id.iloc[100:160])].row_id.iloc[:6]
+    extra = newmain[newmain.row_id.isin(ua_rows)].assign(sentence="Kyiv decoy").copy()
+    extra["stance_russia"] = None; extra["stance_ukraine"] = None; extra["uncodable"] = None
+    extra.loc[extra.index[:2], "stance_ukraine"] = "positive"
+    extra.loc[extra.index[2:4], "uncodable"] = 1
+    off = pd.concat([off, extra.iloc[:4]])
+    # review item 4: the offline copy has another sheet FIRST; 19f must read "main" by name
+    with pd.ExcelWriter(os.path.join(root, "coder_materials/Josh/_on_hold/week_02_OFFLINE.xlsx.xlsx")) as xw:
+        pd.DataFrame({"note": ["info sheet first"]}).to_excel(xw, sheet_name="info", index=False)
+        off.to_excel(xw, sheet_name="main", index=False)
+    # review item 3: a coded week_02_OLD_partial file in coder_materials/<s>/ must also remove its rows
+    old = extra.iloc[4:6].copy(); old.loc[:, "stance_russia"] = "negative"
+    old.to_excel(os.path.join(root, "coder_materials/Pam/week_02_OLD_partial.xlsx"), sheet_name="main", index=False)
     # supp_dev (tuning set): 60 rows that must leave the pool
     supp = newmain.row_id.iloc[100:160]
     pd.DataFrame({"row_id": supp}).to_csv(os.path.join(root, "coder_review/_admin/supp_dev_josh_v1.csv"), index=False)
-    excluded = set(off.row_id.iloc[:40]) | set(supp)
+    excluded = set(off.row_id.iloc[:40]) | set(supp) | set(extra.row_id)
+    assert len(extra) == 6
     return base, M, excluded
 
 def run(root, *flags): return subprocess.run([sys.executable, *flags, SCRIPT, root], capture_output=True, text=True)

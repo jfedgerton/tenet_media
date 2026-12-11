@@ -76,6 +76,7 @@ KEY = os.path.join(CR, "_admin", "adjudication_key.csv")
 JON_KEY = os.path.join(CR, "_admin", "jon_audit_key.csv")
 SHEET = os.path.join(OUT, "adjudication_sheet.xlsx")
 JON = os.path.join(OUT, "jon_audit_sample.xlsx")
+JON_MARK = os.path.join(CR, "_admin", "jon_audit_drawn.sha256")         # written once with the draw; never redraw
 CODES = ["positive", "neutral", "negative", "unmentioned", "uncodable"]
 STANCES = CODES[:4]
 
@@ -409,8 +410,13 @@ say(f"[7] final status: {U.final_status.value_counts().to_dict()}")
 # (placebo plan is an open problem, Dec 4). A sentence is eligible when both of its units have a final label.
 JON_STRATA = {"named": 150, "not_named": 50}
 SC = U[U.set.isin(["gold", "design"]) & (U.block == "main")]
-if os.path.exists(JON) or os.path.exists(JON_KEY):
-    assert os.path.exists(JON) and os.path.exists(JON_KEY), "Jon sample or its key is missing: never redraw; restore it"
+# Code review Dec 11 (item 9): a third marker in _admin records the draw, so deleting both files cannot
+# trigger a silent redraw. (Item 8): Jon's file carries an opaque jon_id; the row_id prefix (rc_/nr_/hn_)
+# encodes the sampling stratum, so the jon_id -> row_id map lives only in the key. Downstream comparisons
+# should use the current adjudicated_final.csv, not the key's final codes (frozen at draw time).
+if os.path.exists(JON) or os.path.exists(JON_KEY) or os.path.exists(JON_MARK):
+    assert os.path.exists(JON) and os.path.exists(JON_KEY) and os.path.exists(JON_MARK), \
+        "Jon sample, its key or its draw marker is missing: never redraw; restore it"
     say("[8] Jon sample already drawn; not redrawn")
 elif (SC.final_status.isin(["pending", "incomplete"])).any():
     say(f"[8] Jon sample waits until every gold unit is coded and adjudicated "
@@ -437,21 +443,27 @@ else:
         pick += [ids[i] for i in sorted(idx)]
     S = A.set_index("row_id").loc[pick].reset_index()
     S["p_incl"] = [take[s] / size[s] for s in S.kw_stratum]
-    keyc = pd.DataFrame({"row_id": S.row_id, "kw_stratum": S.kw_stratum, "p_incl": S.p_incl,
+    S = S.sample(frac=1, random_state=SEED).reset_index(drop=True)   # strata not visible from row order
+    S["jon_id"] = [f"jon_{i + 1:03d}" for i in range(len(S))]
+    keyc = pd.DataFrame({"jon_id": S.jon_id, "row_id": S.row_id, "kw_stratum": S.kw_stratum, "p_incl": S.p_incl,
                          "final_russia": [W.at[r, "russia"] for r in S.row_id], "final_ukraine": [W.at[r, "ukraine"] for r in S.row_id],
                          "status_russia": [St.at[r, "russia"] for r in S.row_id], "status_ukraine": [St.at[r, "ukraine"] for r in S.row_id],
                          "set": [MI.at[r, "phase"] if V3 else "design" for r in S.row_id], "fold": [fold_of.get(r, "") for r in S.row_id]})
-    J = pd.DataFrame({"row_id": S.row_id})
+    J = pd.DataFrame({"jon_id": S.jon_id})
     for k2 in ["show", "date", "prev_sentence", "sentence", "next_sentence"]:
-        J[k2] = [ctx[r][k2] for r in J.row_id]
+        J[k2] = [ctx[r][k2] for r in S.row_id]
     for k2 in ["stance_russia", "stance_ukraine", "historical", "uncodable", "confidence", "notes"]:
         J[k2] = None                                           # BLIND: no codes, decisions or hints
-    J = J.sample(frac=1, random_state=SEED).reset_index(drop=True)   # strata not visible from row order
-    assert J.row_id.is_unique and len(J) == sum(take.values()) and set(J.row_id) == set(keyc.row_id)
-    assert not set(J.columns) & {"hints", "final_code", "code_A", "code_B", "rule", "kw_stratum", "p_incl"}
-    assert_outside_cm(JON); assert_outside_cm(JON_KEY)
+    assert J.jon_id.is_unique and len(J) == sum(take.values()) and list(J.jon_id) == list(keyc.jon_id)
+    assert keyc.row_id.is_unique and set(keyc.row_id) == set(pick)
+    assert not set(J.columns) & {"row_id", "hints", "final_code", "code_A", "code_B", "rule", "kw_stratum", "p_incl"}
+    assert_outside_cm(JON); assert_outside_cm(JON_KEY); assert_outside_cm(JON_MARK)
     with open(JON_KEY, "x") as fh: keyc.to_csv(fh, index=False)
     with open(JON, "xb") as fh: J.to_excel(fh, index=False, sheet_name="main")
+    import hashlib
+    with open(JON_MARK, "x") as fh:
+        for p in [JON_KEY, JON]:
+            fh.write(f"{hashlib.sha256(open(p, 'rb').read()).hexdigest()}  {os.path.basename(p)}\n")
     say(f"[8] Jon blind sample drawn: {len(J)} sentences {take} from strata {size.to_dict()}")
 
 pd.DataFrame(problems, columns=["kind", "coder", "file", "row_id", "target", "value"]).to_csv(os.path.join(OUT, "problems.csv"), index=False)

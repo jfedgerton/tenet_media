@@ -1,0 +1,157 @@
+{
+"verdict": "FAIL",
+"summary": "The plan permits evaluation on BERT training labels and does not establish corpus-wide DSL inclusion probabilities.\nOutcome definitions, differential-error acceptance, gold reliability, and sealed-test failure handling remain unresolved.\nFindings cover all six requested areas; citations refer to line numbers in the attached Pasted text.txt. No project files were changed or external sources consulted.\nUnimplemented suggestions: None.",
+"findings": [
+{
+"id": "G-001",
+"severity": "Critical",
+"type": "design",
+"location": "Section A §§2, 4–5; Pasted text.txt:113,135,139",
+"issue": "BERT selection can evaluate models on their own human training labels.",
+"evidence": "Section 2 assigns dev to BERT selection; §4 applies the eligibility and ranking rules there. Section 5 explicitly trains BERT on 'practice and dev labels.' No separate evaluation predictions or final-only retraining stage is specified. The resulting dev scores would not measure performance on unseen labels.",
+"label": "Verified",
+"smallest_fix": "Keep dev labels out of BERT fitting until variant selection is complete. Specify whether final retraining then occurs, and apply the sealed test to that exact final model."
+},
+{
+"id": "G-002",
+"severity": "Critical",
+"type": "design",
+"location": "Section A §§2,7; Section C; Section E steps 13,19c–19g; Pasted text.txt:116,149,251,327,337–340",
+"issue": "Conditional split probabilities are presented as sufficient DSL weights without establishing the complete sampling design.",
+"evidence": "Section C describes p_sealed as a within-cell probability. The original path also requires corpus-to-8,000 and 8,000-to-Week-1 probabilities. Step 19f's 300/1,175 = 0.2553 is conditional on a restricted non-gold pool and precedes the sealed split. Under a hypothetical uniform split, its sealed probability would be (300/1,175) × (235/300) = 0.20; actual splitting is stratified. Practice and previously coded rows are excluded from this supplemental path. The text supplies neither complete path probabilities nor the combined design for gold and supplemental rows.",
+"label": "Verified",
+"smallest_fix": "Before inference, require a documented probability audit for every sampling phase and supplemental path, including exclusions and cell-specific split probabilities. Restrict the stated estimand wherever positive inclusion cannot be established; report weights and effective sample sizes by treatment and period."
+},
+{
+"id": "G-003",
+"severity": "Major",
+"type": "design",
+"location": "Section A §§1,7; Section E Measurement and H3–H4; Pasted text.txt:106,149,294,317–318",
+"issue": "The registration claims coverage of H3 and H4 without registering their measurements.",
+"evidence": "The classifier supplies two target-specific stance labels. H3 requires Russia's share of all discussion, including the denominator and gate exclusions. H4 requires divergence of non-Russia content. BERTopic is identified only through keyword-selected Russia/Ukraine topics; no H4 divergence quantity, reference distribution, gate validation rule, or correction procedure for either outcome is defined. Stance correction alone does not specify these quantities.",
+"label": "Verified",
+"smallest_fix": "Remove H3 and H4 from this registration's validation and DSL claims until their outcome definitions, population denominators, gate handling, and measurement checks are registered."
+},
+{
+"id": "G-004",
+"severity": "Major",
+"type": "design",
+"location": "Current facts; Section E Outcomes; Pasted text.txt:33,310–311",
+"issue": "The stance estimand leaves agenda exposure and conditional stance unresolved.",
+"evidence": "Unmentioned accounts for 224/301 = 74.4% of Russia labels and 249/301 = 82.7% of Ukraine labels. If unmentioned and neutral both contribute zero, an unconditional mean score equals P(target mentioned) × E[score | mentioned]. It can change solely through mention frequency. If scores instead condition on gate-passing sentences, changes in the gate alter the outcome population. The plan does not choose the denominator, aggregation weights, or whether score uses probabilities or hard labels.",
+"label": "Verified",
+"smallest_fix": "Freeze the denominator, gate treatment, sentence-to-show aggregation, and probability-versus-label definition for each outcome. Describe the combined Russia-minus-Ukraine quantity as its registered index rather than assuming it establishes equivalence between anti-Ukraine and pro-Russia positions."
+},
+{
+"id": "G-005",
+"severity": "Major",
+"type": "plan",
+"location": "Section A §§4.1(c),6; Section C cells; Pasted text.txt:132,143,250",
+"issue": "The proposed 0.05 signed-error rule cannot establish sufficiently small differential outcome error as written.",
+"evidence": "The definition does not say whether 'share of errors' divides by all rows or only incorrect rows, how neutral and unmentioned are ordered, or how Russia and Ukraine errors combine. A direction-only count also ignores score-error magnitude. The rule compares treated-post with all remaining rows, allowing other treatment-period differences to cancel. The original gold contributes only 18 + 105 + 33 = 156 post dev rows across all shows; treated-post counts are unspecified. No uncertainty or minimum support enters acceptance.",
+"label": "Verified",
+"smallest_fix": "Retain 0.05 only as a provisional diagnostic margin, not an established tolerance for causal bias. Define signed errors on the registered outcome scale, report treatment-by-period cells separately, and require the prespecified confidence interval to lie within ±0.05 before claiming equivalence; otherwise report the check as inconclusive."
+},
+{
+"id": "G-006",
+"severity": "Major",
+"type": "plan",
+"location": "Current facts; Section A §§3–4,6; Section E step 19f; Pasted text.txt:33,126,132–143,339",
+"issue": "Rare-class eligibility and the no-eligible-candidate branch are not operationally defined.",
+"evidence": "Only 3 of the 301 completed sentences are Ukraine-positive. Illustratively, applying that rate to 400 original dev rows gives 400 × 3/301 ≈ 4 positives; this is not a forecast for the stratified dev set. With four positives, recall moves in increments of 1/4 = 0.25. The top-up samples Ukraine mentions, not positive stance, and guarantees no positive count. The plan does not specify zero-support recall, missing-class bootstrap scores, or what happens when every candidate fails.",
+"label": "Verified",
+"smallest_fix": "Keep 0.50 recall only as a descriptive screening floor; the supplied counts do not justify a replacement numerical validity threshold. Prespecify minimum class support and uncertainty reporting, classify insufficient support as inconclusive, and stop selection when no candidate is eligible. Resolve the QLoRA option before dev: exclude it from this registration unless its training and eligibility procedure is fully frozen."
+},
+{
+"id": "G-007",
+"severity": "Major",
+"type": "design",
+"location": "Section A §7; Section D; Section E Outcomes; Pasted text.txt:149,267,271–272,280–281,311",
+"issue": "The registered construct embeds contestable political interpretations that classifier agreement cannot validate.",
+"evidence": "Section 7 explicitly treats collusion talk as pro-Russia, stop-aid arguments as anti-Ukraine, and corruption entanglement as stance. Section D separately instructs coders that criticism of Biden or media is not target stance. Section E's combined index equates anti-Ukraine approximately with pro-Russia. These are substantive construct choices, and correcting predictions toward the same adjudicated labels cannot independently test them.",
+"label": "Verified",
+"smallest_fix": "State these choices as defining assumptions and limit causal conclusions to the resulting codebook-defined index. Before running, specify exactly how existing device notes support each promised rule switch; drop any sensitivity claim whose alternative labels cannot be reconstructed."
+},
+{
+"id": "G-008",
+"severity": "Major",
+"type": "plan",
+"location": "Section A §§6,8; Section E steps 19e,19g; Pasted text.txt:143–153,340–341",
+"issue": "Gold reliability and AAT acceptance lack a complete, population-matched decision rule.",
+"evidence": "The full gold's second codes are pending; observed raw alpha is Russia 0.61 and Ukraine 0.73 on 301 rows (lines 29–33). Section 8 supplies no reliability threshold, uncertainty requirement, or action after poor agreement. Jon's sample covers original gold, while step 19g explicitly excludes the 300 top-up rows. Section 6 nevertheless accepts on the pooled sealed tier. Its epsilon 0.15 is justified by a student-annotator rule of thumb, without connecting the test's metric to an acceptable downstream error.",
+"label": "Verified",
+"smallest_fix": "Require completed coding and a frozen gold audit before model evaluation, with separate reliability reporting for original gold and top-up. For the OPEN AAT choice, defend option (c): a prespecified random sealed subset with a third independent student coder, covering both sources. Set epsilon 0.15 to exploratory-only status until its metric and substantive tolerance are documented; do not substitute another unsupported number or treat AAT passage as proof of causal validity."
+},
+{
+"id": "G-009",
+"severity": "Major",
+"type": "plan",
+"location": "Section A §§2,6–7; Section C; Pasted text.txt:114,143,149,251",
+"issue": "A fallback selected after sealed failure does not preserve the promised one-shot evaluation.",
+"evidence": "Section 6 says the fallback is decided and registered only after BERT fails. At that point both BERT and the selected LLM have sealed results, and the same labels are the DSL correction sample. Registering a response after seeing failure does not make it independent of those results. The text supplies no fixed terminal failure outcome or rule governing further use of the exposed sample.",
+"label": "Verified",
+"smallest_fix": "Freeze the fallback and terminal failure branch before unsealing. Permit no further model or prompt selection using sealed results, and explicitly document any effect of the acceptance branch on subsequent DSL inference. If no prespecified deployed object qualifies, report failure and stop confirmatory deployment."
+},
+{
+"id": "G-010",
+"severity": "Major",
+"type": "design",
+"location": "Project context; Section A §§3–4,7; Section B row 3; Pasted text.txt:17,128–149,192",
+"issue": "A differential response to October 7 or show-specific measurement changes could be attributed to funding.",
+"evidence": "The common cut is October 1, six days before October 7. There are three treated podcasts, including Pool's three pooled feeds. The plan specifies neither feed-composition checks nor differential error checks across the full treatment-by-period structure. Masking names in prompts does not establish that sentence content conceals identity or that transcription, sarcasm, guests, and quoted clips have comparable errors. No observed differential bias or confounding is established by this prompt.",
+"label": "Hypothesis",
+"smallest_fix": "Document the assumption that contemporaneous shocks and feed composition do not create the attributed contrast. Require prespecified show/feed and period measurement diagnostics, identify the three treated units consistently, and withhold the funding interpretation if these checks or the separate identification plan are unresolved."
+},
+{
+"id": "G-011",
+"severity": "Moderate",
+"type": "plan",
+"location": "Section A §4.2–3; Section C; Pasted text.txt:133–134,250",
+"issue": "Ranking and bootstrap decisions are underspecified for a stratified, clustered sample.",
+"evidence": "The paired bootstrap names neither the resampling unit nor treatment of sampling strata, weights, show clusters, absent classes, or multiple candidate comparisons. Macro-F1 does not give the prevalent unmentioned class its population share: with four classes, it receives one quarter of each target's macro average. The actual unresolved issue is whether the enriched dev mixture and unstable rare-class F1 match the intended ranking objective. 'Open single pass' also does not resolve ties between Llama and Qwen.",
+"label": "Verified",
+"smallest_fix": "Freeze the ranking population and weighting, paired resampling unit and strata, missing-class convention, comparison procedure, and complete deterministic candidate order, retaining seed 123. Do not describe bootstrap non-rejection as equivalence."
+},
+{
+"id": "G-012",
+"severity": "Moderate",
+"type": "plan",
+"location": "Section A §§2–3,8; Section C; Section D; Section E step 17; Pasted text.txt:116,128,153,251,258–266,332",
+"issue": "The operational seal and context rules do not resolve the roles of the adjudicator and labeler designer.",
+"evidence": "Section C forbids a person designing the labeler from viewing sealed rows. Section E assigns adjudication to Jared, and Section A calls the draft 'for Jared's review.' The text does not define role separation or restrictions on codebook changes after sealed adjudication. Human rules allow neighbors to aid interpretation, while the machine input context is not specified; the IMPLIED example explicitly relies on being 'in a Ukraine segment.' These are procedural ambiguities, not evidence that the seal has already been broken.",
+"label": "Verified",
+"smallest_fix": "Name who may adjudicate sealed rows and who may revise prompts or the codebook, freeze versions and change dates, and specify identical permitted context for the registered comparison. Document the practice-tier assignment rule; designation before model runs alone does not establish independence from human labels."
+},
+{
+"id": "G-013",
+"severity": "Moderate",
+"type": "plan",
+"location": "Section A §§3–6; Current facts; Pasted text.txt:36,120–143",
+"issue": "Compute scope, reproducibility, and the candidate execution graph are not frozen.",
+"evidence": "Model families and approximate sizes are supplied without checkpoint revisions, quantization, inference software, hardware memory requirements, throughput, or a measured gate-passing corpus size. Maximum tokens are to be fixed but are not stated. Candidate 3 depends on earlier dev results, and double coding and voting can reuse the same three base outputs, yet caching and execution order are unspecified. Section 5 can also be read as relabeling already processed dev or human-labeled practice rows. Seed 123 and temperature zero do not specify batching or deterministic execution controls.",
+"label": "Verified",
+"smallest_fix": "Freeze exact model and software revisions, token limits, batching, cache keys, row manifests, training settings, and the dependency order. Reuse logged base predictions for ensemble candidates and explicitly exclude sealed rows from all scale-up training manifests. Require a practice-only feasibility benchmark and record projected work from measured throughput before approving corpus deployment; GPU hours remain unspecified."
+},
+{
+"id": "G-014",
+"severity": "Moderate",
+"type": "plan",
+"location": "Section A §§4,6; Section D; Pasted text.txt:132,143,282",
+"issue": "Uncodable text, malformed outputs, and refusals have no registered outcome handling.",
+"evidence": "The four-class classifier excludes the human 'uncodable' category, which Section D reserves for non-English or garbled text. Dev eligibility allows up to 1% unparseable outputs, but no rule assigns their outcomes or includes them in recall and signed-error denominators. The sealed accept rule explicitly repeats the per-class and signed-error checks but does not explicitly repeat parseability. Differential exclusions could therefore escape the stated metrics.",
+"label": "Verified",
+"smallest_fix": "Specify treatment of human uncodable rows, refusals, missing predictions, and malformed outputs in training, every metric, and downstream denominators. Carry the 99% parseability requirement explicitly into sealed acceptance and report exclusions by show and period."
+},
+{
+"id": "G-015",
+"severity": "Minor",
+"type": "plan",
+"location": "Section A References; Section B citations and objections; Section E Measurement; Pasted text.txt:161,211,217,301–303",
+"issue": "Citation metadata and supporting documentation may carry stale claims into registration.",
+"evidence": "Section A cites Halterman and Keith as 2026, while Section B gives 2025 and DOI 10.1017/pan.2025.10017. This establishes a discrepancy, not which publication year is correct. Section B refers to six treated shows despite the current three-podcast design; Section E still permits prompt tuning on dev despite Section A's frozen-prompt rule. Other abbreviated references cannot be validated from the supplied text.",
+"label": "Hypothesis",
+"smallest_fix": "Reconcile the Halterman–Keith citation against the publication record before filing, supply complete references, and designate the controlling versions of the treatment-unit count and dev-use rules. Mark older supporting documents as superseded where they conflict."
+}
+],
+"positions": []
+}

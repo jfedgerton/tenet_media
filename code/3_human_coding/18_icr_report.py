@@ -53,7 +53,10 @@ def alpha_from(o):
     d_e = (n_c.sum() ** 2 - (n_c ** 2).sum()) / (n * (n - 1))
     return np.nan if d_e == 0 else 1 - d_o / d_e
 
-def stats(a, b, cats, rng):
+def stats(a, b, cats):
+    # Code review Dec 11 (item 11): every breakdown gets its own default_rng(SEED), so no CI depends on
+    # the order of scopes or on how many supp_dev / old-partial / top-up units exist.
+    rng = np.random.default_rng(SEED)
     a, b = np.asarray(a), np.asarray(b); N = len(a)
     row = dict(n_units=N)
     if N == 0:
@@ -74,7 +77,7 @@ def stats(a, b, cats, rng):
     return row
 
 # ---- 1. load complete pairs -----------------------------------------------------
-U = pd.read_csv(IN)
+U = pd.read_csv(IN, keep_default_na=False, na_values=[""])   # item 10: a literal "NA" stays a string
 need = {"row_id", "block", "grp", "target", "coder1", "coder2", "code_1", "code_2", "status"}
 assert need <= set(U.columns), need - set(U.columns)
 C = U[U.status.isin(["agreed", "disagree"])].copy()
@@ -87,15 +90,15 @@ if "set" in C.columns:
     C = C[C.set.isin(["gold", "design"])].copy()
 else:
     SD = C.iloc[0:0].copy(); TP = C.iloc[0:0].copy()
+assert C.loc[C.block == "main", "grp"].notna().all(), "main unit with blank grp would drop out of the gate"
 C["pair"] = [" + ".join(sorted(p)) for p in zip(C.coder1, C.coder2)]
 C["family"] = np.where(C.block == "placebo", "placebo", C.target)
 say(f"[1] complete pairs: {len(C)} of {len(U)} units; by family {C.family.value_counts().to_dict()}")
 
 # ---- 2. target-level breakdowns -------------------------------------------------------
-rng = np.random.default_rng(SEED)
 rows = []
 def add(scope, group, target, sub):
-    rows.append(dict(scope=scope, group=group, target=target, **stats(sub.code_1, sub.code_2, CODES, rng)))
+    rows.append(dict(scope=scope, group=group, target=target, **stats(sub.code_1, sub.code_2, CODES)))
 for fam in ["russia", "ukraine", "placebo"]:
     add("overall", "all", fam, C[C.family == fam])
 for ent in sorted(C.loc[C.block == "placebo", "target"].unique()):
@@ -111,11 +114,11 @@ for pair in sorted(C.pair.unique()):
 # ---- 2a. supplementary development pairs (Josh + Jared, step 19d), separate from the headline scope ----
 for fam in ["russia", "ukraine"]:
     sub = SD[SD.target == fam]
-    if len(sub): rows.append(dict(scope="supp_dev", group="Josh + Jared (step 19d)", target=fam, **stats(sub.code_1, sub.code_2, CODES, rng)))
+    if len(sub): rows.append(dict(scope="supp_dev", group="Josh + Jared (step 19d)", target=fam, **stats(sub.code_1, sub.code_2, CODES)))
 for fam in ["russia", "ukraine"]:
     sub = TP[TP.target == fam]
-    if len(sub): rows.append(dict(scope="topup", group="pro-Ukraine top-up (step 19g)", target=fam,     # own RNG: adding the
-                                  **stats(sub.code_1, sub.code_2, CODES, np.random.default_rng(SEED))))          # top-up never shifts other CIs
+    if len(sub): rows.append(dict(scope="topup", group="pro-Ukraine top-up (step 19g)", target=fam,
+                                  **stats(sub.code_1, sub.code_2, CODES)))
 
 # ---- 2b. extra student-student pairs from old partial files (supplementary; not in the design) ----
 SP = os.path.join(ROOT, "coder_review", "adjudication", "supplementary_pairs.csv")
@@ -129,12 +132,12 @@ if os.path.exists(SP):
             sub = S[S.family == fam]
             if len(sub):
                 rows.append(dict(scope="supplementary_student_pairs", group="extra (old partial files)", target=fam,
-                                 **stats(sub.code_x, sub.code_y, CODES, rng)))
+                                 **stats(sub.code_x, sub.code_y, CODES)))
             design_ss = C[(C.family == fam) & ~C.pair.str.contains("Jared")]
             both = pd.DataFrame({"a": list(design_ss.code_1) + list(sub.code_x), "b": list(design_ss.code_2) + list(sub.code_y)})
             if len(both):
                 rows.append(dict(scope="student_student_combined", group="design + extra", target=fam,
-                                 **stats(both.a, both.b, CODES, rng)))
+                                 **stats(both.a, both.b, CODES)))
         say(f"[2b] supplementary student-student pairs: {len(S)}")
 
 # ---- 3. gate (mentioned vs unmentioned) per main sentence ---------------------------------
@@ -149,7 +152,7 @@ G = pd.DataFrame({"g1": [gate(r, u) for r, u in zip(mm[("code_1", "russia")], mm
                  index=mm.index).reset_index()
 G = G.dropna(subset=["g1", "g2"])
 def addg(scope, group, sub):
-    rows.append(dict(scope=scope, group=group, target="gate", **stats(sub.g1, sub.g2, GATE, rng)))
+    rows.append(dict(scope=scope, group=group, target="gate", **stats(sub.g1, sub.g2, GATE)))
 addg("gate", "all", G)
 for strat in sorted(G.grp.unique()): addg("gate_stratum", strat, G[G.grp == strat])
 for pair in sorted(G.pair.unique()): addg("gate_pair", pair, G[G.pair == pair])

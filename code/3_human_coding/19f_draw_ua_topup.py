@@ -45,6 +45,7 @@ SUPP = os.path.join(ADMIN, "supp_dev_josh_v1.csv")
 assert os.path.exists(SUPP), "supp_dev_josh_v1.csv missing: the tuning set must be excluded from the pool"
 EXTRA = sorted(glob.glob(os.path.join(ROOT, "coder_materials/Josh/_on_hold/week_02_OFFLINE*.xlsx")) +
                glob.glob(os.path.join(ROOT, "coder_materials/*/week_02_OLD_partial.xlsx")))
+print(f"[0] extra coded files checked ({len(EXTRA)}): {[os.path.relpath(f, ROOT) for f in EXTRA]}")   # review item 4
 rng = np.random.default_rng(SEED)
 
 # ---- 1. pool: non-gold main design rows ---------------------------------------------
@@ -57,7 +58,8 @@ assert not cand.isin(S.row_id).any(), "a gold row is marked SJ_new"
 supp = set(pd.read_csv(SUPP, dtype=str).row_id)
 coded = set()
 for f in TEXT + EXTRA:
-    d = pd.read_excel(f, sheet_name=0)
+    sh = pd.ExcelFile(f).sheet_names                    # review item 4: read "main" by name, as step 17 does
+    d = pd.read_excel(f, sheet_name="main" if "main" in sh else 0)
     filled = d[[c for c in ["stance_russia", "stance_ukraine"] if c in d.columns]].notna().any(axis=1)
     if "uncodable" in d.columns: filled |= d.uncodable.notna()
     coded |= set(d.row_id[filled])

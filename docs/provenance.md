@@ -38,3 +38,13 @@ Dec 3 checksum byte for byte:
 Environment: python 3.11.2 + `$COLLAB/venv_analysis` (full freeze in `config/env_roar_venv_analysis_20261204.txt`).
 Conclusion: from the frozen corpus and topic files, steps 09-19d regenerate every coder file with seed 123; the only
 non-re-runnable inputs are the recorded human choices above.
+
+## 19f v2 pool inputs not covered by ua_topup_v2.sha256 (code review Dec 11, item 5)
+The v2 checksum file is exclusive-create, so these lines record the other files that defined the pool.
+Hashed Dec 11, 2026 on the Dropbox tree. Every file's mtime predates the v2 draw (ua_topup_v2.csv, Dec 10 00:50).
+```
+70f73172475e802a0129a63662a45c2613a146cf84e6e36ee11b9d342c799be5  coder_review/_admin/supp_dev_josh_v1.csv
+f9b2156dc0a0e3d96165d6db76fa207cf9f0ebcba5d66aed7c9f71d32d0b9cf5  coder_materials/Josh/_on_hold/week_02_OFFLINE.xlsx.xlsx
+c101e4df3511316dc7a9fb8383b46f7f0c282d6466ba4a60cc1b8ae3211eae0b  coder_materials/Josh/week_02_OLD_partial.xlsx
+5d61231bdd5c4cfa304a39f944b58996cde0187349a1bdc379397feadbbde084  code/3_human_coding/admin/coding_hints.py (identical to the run copy in _admin/scripts_run)
+```
