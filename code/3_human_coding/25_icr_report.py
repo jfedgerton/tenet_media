@@ -127,7 +127,7 @@ for fam in ["russia", "ukraine"]:
 # ---- 2b. extra student-student pairs from old partial files (supplementary; not in the design) ----
 SP = os.path.join(ROOT, "coder_review", "adjudication", "supplementary_pairs.csv")
 if os.path.exists(SP):
-    S = pd.read_csv(SP)
+    S = pd.read_csv(SP, keep_default_na=False, na_values=[""])   # review Dec 12 (F9): read like adjudicated_final.csv
     if len(S):
         assert S.code_x.isin(CODES).all() and S.code_y.isin(CODES).all(), "unexpected code values in supplementary pairs"
         assert not (S.coder_x == "Jared").any() and not (S.coder_y == "Jared").any()
