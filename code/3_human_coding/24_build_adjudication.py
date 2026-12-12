@@ -417,6 +417,14 @@ SC = U[U.set.isin(["gold", "design"]) & (U.block == "main")]
 if os.path.exists(JON) or os.path.exists(JON_KEY) or os.path.exists(JON_MARK):
     assert os.path.exists(JON) and os.path.exists(JON_KEY) and os.path.exists(JON_MARK), \
         "Jon sample, its key or its draw marker is missing: never redraw; restore it"
+    # Code review Dec 12 (F4): the key must still be the one drawn (sha256 in the marker). Jon's workbook is not
+    # checked, because Jon may code in it in place.
+    mark = {}
+    for line in open(JON_MARK).read().splitlines():
+        h, name = line.split("  ")
+        mark[name] = h
+    assert mark.get(os.path.basename(JON_KEY)) == hashlib.sha256(open(JON_KEY, "rb").read()).hexdigest(), \
+        "jon_audit_key.csv differs from the sha256 recorded in jon_audit_drawn.sha256 at the draw: never redraw; restore the key"
     say("[8] Jon sample already drawn; not redrawn")
 elif (SC.final_status.isin(["pending", "incomplete"])).any():
     say(f"[8] Jon sample waits until every gold unit is coded and adjudicated "

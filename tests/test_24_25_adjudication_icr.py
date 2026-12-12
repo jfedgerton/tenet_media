@@ -195,6 +195,16 @@ MARK = f"{R}/coder_review/_admin/jon_audit_drawn.sha256"
 assert os.path.exists(MARK), "Jon draw marker missing"
 h = hashlib.sha256(open(JON, "rb").read()).hexdigest()
 assert run(S24).returncode == 0 and hashlib.sha256(open(JON, "rb").read()).hexdigest() == h, "Jon sample redrawn"
+# review Dec 12 (F4): deleting only the marker stops 24; a key that differs from the marker's hash stops 24
+mb_ = open(MARK, "rb").read(); os.remove(MARK)
+p_ = run(S24); open(MARK, "wb").write(mb_)
+assert p_.returncode != 0 and "never redraw" in p_.stderr, "missing Jon draw marker must stop 24"
+KP = f"{R}/coder_review/_admin/jon_audit_key.csv"
+kb_ = open(KP, "rb").read(); k_ = pd.read_csv(KP); k_.loc[[0, 1], "row_id"] = k_.loc[[1, 0], "row_id"].values; k_.to_csv(KP, index=False)
+p_ = run(S24); open(KP, "wb").write(kb_)
+assert p_.returncode != 0 and "jon_audit_drawn.sha256" in p_.stderr, "an edited Jon key must stop 24"
+assert run(S24).returncode == 0, "restored key and marker must pass"
+# end F4
 kb = open(f"{R}/coder_review/_admin/jon_audit_key.csv").read(); os.remove(f"{R}/coder_review/_admin/jon_audit_key.csv")
 p_ = run(S24); assert p_.returncode != 0 and "never redraw" in p_.stderr, "missing Jon key must stop 24"
 open(f"{R}/coder_review/_admin/jon_audit_key.csv", "w").write(kb)
