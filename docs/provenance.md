@@ -1,5 +1,7 @@
 # Provenance record for the human-coding sample (Dec 3, 2026)
 
+Step names below are the names at the time (19a-19g, 17, 18). They were renumbered on Dec 12, 2026 (19a->17, 19b->18, 19c->19, 19d->20, 19f->21, 19g->23, 17->24, 18->25, 19e->26); see `archive/RENAMES.md`.
+
 ## Week-1 files = first 667 rows of each shuffled workload (verified)
 Step 13 writes each coder's full workload, shuffled with seed 123 + ord(letter), to
 `$COLLAB/data/label_sheets_fixed/assignments/coder_{A,B,C}.csv` (dated 2026-09-15; A = Emily, B = Josh, C = Pam).

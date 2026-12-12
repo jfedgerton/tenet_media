@@ -25,7 +25,7 @@
 #   - "Coded" in Week 1 means stance_russia is filled. Five rows marked uncodable=1
 #     with a blank stance (Josh rc_0641, rc_3004; Pam hn_0805, rc_2362, hn_0173) were
 #     therefore treated as blanks. They went back to the same student and to Jared's
-#     batch C. Step 17 treats the Week-1 uncodable mark as that student's code.
+#     batch C. Step 24 treats the Week-1 uncodable mark as that student's code.
 #   - A Week-1 row one student left blank but the other student coded (Emily
 #     hn_0013, rc_3195, coded by Pam) is NOT returned to the blank student. It is
 #     already Pam + Jared (batch A), and returning it would make three coders.

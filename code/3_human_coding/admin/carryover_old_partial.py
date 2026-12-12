@@ -20,7 +20,7 @@
 #   - Rows the v2.6 codebook changes may affect are flagged in notes for the student to recheck:
 #       "RECHECK v2.6 collusion": the sentence has collusion / Russiagate / hoax / investigation / dossier terms
 #       "RECHECK v2.6 Rule A": a target coded other than unmentioned while the sentence has no keyword for it
-#   - Coded rows now assigned to another student (+ Jared) are NOT copied anywhere; step 17 reads the
+#   - Coded rows now assigned to another student (+ Jared) are NOT copied anywhere; step 24 reads the
 #     partial file and uses them only as extra student-student agreement data. Rows outside the 8,000
 #     sample are ignored.
 # Writes coder_review/_admin/carryover_<student>_log.txt and backups in coder_review/_admin/backups/.

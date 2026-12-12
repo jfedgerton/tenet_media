@@ -5,7 +5,7 @@
 #   - label = final code if agreed/adjudicated, else the one existing code (mostly single-coded so far)
 #   - sentence-level SEs (ignores clustering by show and episode, so SEs are too small)
 #   - treated = the six funded feeds (Benny Johnson x2, Tim Pool x3, Rubin); period from gold_split_v1
-# Usage: python3 naive_prepost_check.py <podcast_analysis_root>   (reads step 17/19c outputs; writes nothing)
+# Usage: python3 naive_prepost_check.py <podcast_analysis_root>   (reads step 24/19 outputs; writes nothing)
 ###############################################################################
 import sys, os
 import numpy as np, pandas as pd

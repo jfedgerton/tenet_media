@@ -15,5 +15,5 @@
 - `requirements_min.txt` is the hand-written list of minimum versions by step (formerly `code/requirements.txt`).
 - The analysis venv on Roar is `$COLLAB/venv_analysis`.
 - Transcription uses `$COLLAB/venv_whisper` (torch 2.4.1+cu118, openai-whisper 20250625).
-- The R layer uses `fixest`, `tidyverse` and `quadprog`, loaded with `module load r`. R on Roar lacks `arrow`, so step 25 (Python) builds the panel CSVs that R reads.
+- The R layer uses `fixest`, `tidyverse` and `quadprog`, loaded with `module load r`. R on Roar lacks `arrow`, so step 40 (Python) builds the panel CSVs that R reads.
 - No R lockfile (renv) and no verified freeze of each Roar venv yet. That is pending for replication.

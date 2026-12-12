@@ -27,8 +27,8 @@ classifier (`code/4_classify`).
 | `07_identify_russia_topics.*` | `08_identify_topics.py` (keyword topic ID; refits renumber topics) |
 | `build_label_pools.*`, `build_label_pools_v2.*` | `09_build_label_pools.py` (was v3) |
 | `build_workbooks.py` | `15_rebuild_reduced_design.py` |
-| `16_grid_h1h2_v2.R` | `30_grid_h1h2.R` (31 reads the v1 output) |
-| `16_summarize_grid.py` | `31_grid_summary.R` (read an orphaned probshift CSV) |
+| `16_grid_h1h2_v2.R` | `50_grid_h1h2.R` (51 reads the v1 output; was 30/31 before Dec 12) |
+| `16_summarize_grid.py` | `51_grid_summary.R` (read an orphaned probshift CSV) |
 | `25_run_h4.sbatch` | none needed (legacy paths) |
 
 ## coding_history/ — one-off inter-coder checks from earlier rounds

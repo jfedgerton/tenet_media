@@ -110,3 +110,57 @@ Every script moved from the old flat layout. History is preserved (git mv).
 | `code/sample_3sent_ru_v2.sbatch` | `archive/exploratory/sample_3sent_ru_v2.sbatch` |
 | `requirements.txt` | `config/requirements.txt` |
 | `code/05_merge_corpus.py` (deleted in 989f0a9, restored) | `code/2_corpus/06_merge_windows.py` |
+
+
+# Renumbering (Dec 12, 2026)
+
+Human coding needed more than 10–19, so every step after 16 got a clean number with no letters, and later stages moved up to leave gaps (4_classify 30s, 5_analysis 40s, 6_robustness 50–64, 7_outputs 70s). Steps 01–16 are unchanged. Renames only (git mv); no logic changed. Audit documents, `docs/provenance.md` and `docs/plan_review_dec11/` written before this date keep the old names.
+
+| old | new |
+|---|---|
+| `code/3_human_coding/19a_build_gold_second_coding.py` | `code/3_human_coding/17_build_gold_second_coding.py` |
+| `code/3_human_coding/19b_release_gold.py` | `code/3_human_coding/18_release_gold.py` |
+| `code/3_human_coding/19c_lock_gold_split.py` | `code/3_human_coding/19_lock_gold_split.py` |
+| `code/3_human_coding/19d_ingest_josh_supp.py` | `code/3_human_coding/20_ingest_josh_supp.py` |
+| `code/3_human_coding/19f_draw_ua_topup.py` | `code/3_human_coding/21_draw_ua_topup.py` |
+| `code/3_human_coding/19g_build_ua_topup_files.py` | `code/3_human_coding/23_build_ua_topup_files.py` |
+| `code/3_human_coding/17_build_adjudication.py` | `code/3_human_coding/24_build_adjudication.py` |
+| `code/3_human_coding/18_icr_report.py` | `code/3_human_coding/25_icr_report.py` |
+| `code/3_human_coding/19e_lock_gold.py` | `code/3_human_coding/26_lock_gold.py` |
+| `code/4_classify/20_gate_train.py` | `code/4_classify/30_gate_train.py` |
+| `code/4_classify/21_gate_infer.py` | `code/4_classify/31_gate_infer.py` |
+| `code/4_classify/22_stance_train.py` | `code/4_classify/32_stance_train.py` |
+| `code/4_classify/23_stance_infer.py` | `code/4_classify/33_stance_infer.py` |
+| `code/4_classify/24_merge_predictions.py` | `code/4_classify/34_merge_predictions.py` |
+| `code/5_analysis/25_build_panels.py` | `code/5_analysis/40_build_panels.py` |
+| `code/5_analysis/26_main_h1h3.R` | `code/5_analysis/41_main_h1h3.R` |
+| `code/5_analysis/27_h4_tfidf_clean.py` | `code/5_analysis/42_h4_tfidf_clean.py` |
+| `code/5_analysis/28_h4_topic_model.py` | `code/5_analysis/43_h4_topic_model.py` |
+| `code/5_analysis/29_main_h4.R` | `code/5_analysis/44_main_h4.R` |
+| `code/6_robustness/30_grid_h1h2.R` | `code/6_robustness/50_grid_h1h2.R` |
+| `code/6_robustness/31_grid_summary.R` | `code/6_robustness/51_grid_summary.R` |
+| `code/6_robustness/32_relabel_sweep.R` | `code/6_robustness/52_relabel_sweep.R` |
+| `code/6_robustness/33_label_noise.R` | `code/6_robustness/53_label_noise.R` |
+| `code/6_robustness/34_error_propagation.R` | `code/6_robustness/54_error_propagation.R` |
+| `code/6_robustness/35_power_analysis.R` | `code/6_robustness/55_power_analysis.R` |
+| `code/6_robustness/36_loso_panel.py` | `code/6_robustness/56_loso_panel.py` |
+| `code/6_robustness/37_loso_models.R` | `code/6_robustness/57_loso_models.R` |
+| `code/6_robustness/38_h1_inference.R` | `code/6_robustness/58_h1_inference.R` |
+| `code/6_robustness/39_h1_altspecs.R` | `code/6_robustness/59_h1_altspecs.R` |
+| `code/6_robustness/40_h1_appendix.R` | `code/6_robustness/60_h1_appendix.R` |
+| `code/6_robustness/41_h3_topic_dist.py` | `code/6_robustness/61_h3_topic_dist.py` |
+| `code/6_robustness/42_h3_topic_grid.R` | `code/6_robustness/62_h3_topic_grid.R` |
+| `code/6_robustness/43_h4_divergence_grid.R` | `code/6_robustness/63_h4_divergence_grid.R` |
+| `code/6_robustness/44_min_mention_sweep.R` | `code/6_robustness/64_min_mention_sweep.R` |
+| `code/7_outputs/45_descriptives.R` | `code/7_outputs/70_descriptives.R` |
+| `code/7_outputs/46_label_examples.py` | `code/7_outputs/71_label_examples.py` |
+| `code/7_outputs/47_figures.R` | `code/7_outputs/72_figures.R` |
+| `code/7_outputs/48_make_tables.R` | `code/7_outputs/73_make_tables.R` |
+| `code/7_outputs/49_manuscript_tables.R` | `code/7_outputs/74_manuscript_tables.R` |
+| `tests/test_19a_gold_second_coding.py` | `tests/test_17_gold_second_coding.py` |
+| `tests/test_19b_release_gold.py` | `tests/test_18_release_gold.py` |
+| `tests/test_19c_lock_gold_split.py` | `tests/test_19_lock_gold_split.py` |
+| `tests/test_19d_ingest_josh_supp.py` | `tests/test_20_ingest_josh_supp.py` |
+| `tests/test_19f_draw_ua_topup.py` | `tests/test_21_draw_ua_topup.py` |
+| `tests/test_19g_build_ua_topup_files.py` | `tests/test_23_build_ua_topup_files.py` |
+| `tests/test_17_18_adjudication_icr.py` | `tests/test_24_25_adjudication_icr.py` |

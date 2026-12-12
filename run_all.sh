@@ -45,57 +45,60 @@ if want 2; then echo "== 2_corpus (Roar) =="
   cluster sbatch code/slurm/09_build_label_pools.sbatch # after all 08 jobs finish
 fi
 
-if want 3; then echo "== 3_human_coding =="
-  echo "  [design-time, already run] 10_draw_union_sample 11_draw_nonunion_sample 12_build_disney_pool"
-  echo "  [design-time, already run] 13_assign_coders 14_assign_placebo 15_rebuild_reduced_design 16_release_reduced_design"
-  echo "  # 17 and 18 run in the Dropbox podcast_analysis folder (coder files live there):"
-  echo "  python code/3_human_coding/17_build_adjudication.py <podcast_analysis>"
-  echo "  python code/3_human_coding/18_icr_report.py <podcast_analysis>"
-  echo "  [Dec 3, already run; outputs locked] 19a_build_gold_second_coding 19b_release_gold 19c_lock_gold_split 19d_ingest_josh_supp"
-  echo "    re-check: python code/3_human_coding/19a_build_gold_second_coding.py <copy of inputs> <tmp out>  (must match released files)"
-  planned 19e_lock_gold
+if want 3; then echo "== 3_human_coding (full step-by-step guide: docs/WORKFLOW_human_coding.md) =="
+  echo "  [design, already run]            10_draw_union_sample 11_draw_nonunion_sample 12_build_disney_pool"
+  echo "  [design, already run]            13_assign_coders 14_assign_placebo 15_rebuild_reduced_design 16_release_reduced_design"
+  echo "  [gold, Dec 3, outputs locked]    17_build_gold_second_coding 18_release_gold 19_lock_gold_split 20_ingest_josh_supp"
+  echo "    re-check: python code/3_human_coding/17_build_gold_second_coding.py <copy of inputs> <tmp out>  (must match released files)"
+  echo "  [top-up, Dec 9, draw locked]     21_draw_ua_topup"
+  planned 22_draw_topup2
+  echo "  [top-up, staged, not released]   23_build_ua_topup_files"
+  echo "  # 24 and 25 re-run whenever new codes arrive, in the Dropbox podcast_analysis folder:"
+  echo "  python code/3_human_coding/24_build_adjudication.py <podcast_analysis>"
+  echo "  python code/3_human_coding/25_icr_report.py <podcast_analysis>"
+  planned 26_lock_gold
 fi
 
-if want 4; then echo "== 4_classify (Roar GPU) =="
-  planned 20_gate_train
-  planned 21_gate_infer
-  planned 22_stance_train
-  planned 23_stance_infer
-  planned 24_merge_predictions
+if want 4; then echo "== 4_classify (Roar GPU; to be rewritten for the LLM -> BERT plan) =="
+  planned 30_gate_train
+  planned 31_gate_infer
+  planned 32_stance_train
+  planned 33_stance_infer
+  planned 34_merge_predictions
 fi
 
 if want 5; then echo "== 5_analysis =="
-  do_cmd python code/5_analysis/25_build_panels.py
-  do_cmd Rscript code/5_analysis/26_main_h1h3.R
-  do_cmd python code/5_analysis/27_h4_tfidf_clean.py
-  do_cmd python code/5_analysis/28_h4_topic_model.py
-  do_cmd Rscript code/5_analysis/29_main_h4.R
+  do_cmd python code/5_analysis/40_build_panels.py
+  do_cmd Rscript code/5_analysis/41_main_h1h3.R
+  do_cmd python code/5_analysis/42_h4_tfidf_clean.py
+  do_cmd python code/5_analysis/43_h4_topic_model.py
+  do_cmd Rscript code/5_analysis/44_main_h4.R
 fi
 
 if want 6; then echo "== 6_robustness =="
-  do_cmd Rscript code/6_robustness/30_grid_h1h2.R
-  do_cmd Rscript code/6_robustness/31_grid_summary.R
-  do_cmd Rscript code/6_robustness/32_relabel_sweep.R
-  do_cmd Rscript code/6_robustness/33_label_noise.R
+  do_cmd Rscript code/6_robustness/50_grid_h1h2.R
+  do_cmd Rscript code/6_robustness/51_grid_summary.R
+  do_cmd Rscript code/6_robustness/52_relabel_sweep.R
+  do_cmd Rscript code/6_robustness/53_label_noise.R
   planned 34_error_propagation
-  do_cmd Rscript code/6_robustness/35_power_analysis.R
-  do_cmd python code/6_robustness/36_loso_panel.py
-  do_cmd Rscript code/6_robustness/37_loso_models.R
-  do_cmd Rscript code/6_robustness/38_h1_inference.R
-  do_cmd Rscript code/6_robustness/39_h1_altspecs.R
-  do_cmd Rscript code/6_robustness/40_h1_appendix.R
-  do_cmd python code/6_robustness/41_h3_topic_dist.py
-  do_cmd Rscript code/6_robustness/42_h3_topic_grid.R
-  do_cmd Rscript code/6_robustness/43_h4_divergence_grid.R
-  do_cmd Rscript code/6_robustness/44_min_mention_sweep.R
+  do_cmd Rscript code/6_robustness/55_power_analysis.R
+  do_cmd python code/6_robustness/56_loso_panel.py
+  do_cmd Rscript code/6_robustness/57_loso_models.R
+  do_cmd Rscript code/6_robustness/58_h1_inference.R
+  do_cmd Rscript code/6_robustness/59_h1_altspecs.R
+  do_cmd Rscript code/6_robustness/60_h1_appendix.R
+  do_cmd python code/6_robustness/61_h3_topic_dist.py
+  do_cmd Rscript code/6_robustness/62_h3_topic_grid.R
+  do_cmd Rscript code/6_robustness/63_h4_divergence_grid.R
+  do_cmd Rscript code/6_robustness/64_min_mention_sweep.R
 fi
 
 if want 7; then echo "== 7_outputs =="
-  do_cmd Rscript code/7_outputs/45_descriptives.R
-  do_cmd python code/7_outputs/46_label_examples.py
-  do_cmd Rscript code/7_outputs/47_figures.R
-  do_cmd Rscript code/7_outputs/48_make_tables.R
-  do_cmd Rscript code/7_outputs/49_manuscript_tables.R
+  do_cmd Rscript code/7_outputs/70_descriptives.R
+  do_cmd python code/7_outputs/71_label_examples.py
+  do_cmd Rscript code/7_outputs/72_figures.R
+  do_cmd Rscript code/7_outputs/73_make_tables.R
+  do_cmd Rscript code/7_outputs/74_manuscript_tables.R
 fi
 
 [ $RUN -eq 1 ] || echo "(dry run -- add --run to execute)"

@@ -1,20 +1,20 @@
 # test_carryover_extra_pairs.py -- test of admin/carryover_old_partial.py and the extra-pairs path in
-# 17/18, on a full-size FAKE tree.          python3 tests/test_carryover_extra_pairs.py [parent_dir]
+# 24/25, on a full-size FAKE tree.          python3 tests/test_carryover_extra_pairs.py [parent_dir]
 #
 # Builds the fake tree with tests/test_15, releases it as step 16 did, then plays Josh: he codes the first
 # half of his OLD week_02 and saves it as week_02_OLD_partial.xlsx. Checks the dry run writes nothing,
 # --apply carries exactly the rows still assigned to Josh with the right codes, notes and v2.6 flags,
 # leaves every other cell alone, backs up first, and refuses a second run. Negative tests: invalid code,
 # a row not from the old week_02, and a student who has started all stop it before writing.
-# Then 17 must turn the rows now assigned to someone else into extra student-student pairs (never
-# final labels) and 18 must report them; alpha is checked against the krippendorff package.
+# Then 24 must turn the rows now assigned to someone else into extra student-student pairs (never
+# final labels) and 25 must report them; alpha is checked against the krippendorff package.
 import sys, os, subprocess, tempfile, glob, shutil, hashlib
 import numpy as np, pandas as pd, openpyxl, krippendorff
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CO = os.path.join(HERE, "..", "code", "3_human_coding", "admin", "carryover_old_partial.py")
-S17 = os.path.join(HERE, "..", "code", "3_human_coding", "17_build_adjudication.py")
-S18 = os.path.join(HERE, "..", "code", "3_human_coding", "18_icr_report.py")
+S24 = os.path.join(HERE, "..", "code", "3_human_coding", "24_build_adjudication.py")
+S25 = os.path.join(HERE, "..", "code", "3_human_coding", "25_icr_report.py")
 PARENT = sys.argv[1] if len(sys.argv) > 1 else None
 if PARENT: os.makedirs(PARENT, exist_ok=True)
 W = tempfile.mkdtemp(prefix="testcarry_", dir=PARENT)
@@ -107,7 +107,7 @@ restore()
 p = run(CO, R, "Josh", "--apply"); assert p.returncode == 0
 print("[4] negative tests stop before writing: invalid code; row not from old week_02; student already started")
 
-# ---- 17/18: extra student-student pairs ----------------------------------------------------------
+# ---- 24/25: extra student-student pairs ----------------------------------------------------------
 partner = {}
 for r in extra_ids:
     partner[r] = [c for c in (M.at[r, "coder1"], M.at[r, "coder2"]) if c != "Jared"][0]
@@ -125,7 +125,7 @@ for s in ("Emily", "Pam"):                       # partners may already have cod
     w = pd.read_excel(f"{R}/coder_materials/{s}/{DONE[s]}", sheet_name="main")
     for r, a, b_ in zip(w.row_id, w.stance_russia, w.stance_ukraine):
         if r in partner and partner[r] == s and pd.notna(a) and r not in filled: filled[r] = (a, b_)
-p = run(S17, R); assert p.returncode == 0, p.stdout[-1500:] + p.stderr[-2000:]
+p = run(S24, R); assert p.returncode == 0, p.stdout[-1500:] + p.stderr[-2000:]
 SUP = pd.read_csv(f"{R}/coder_review/adjudication/supplementary_pairs.csv")
 assert len(SUP) == 2 * len(filled), (len(SUP), len(filled))
 for r, t, cx, cy, xc, yc in zip(SUP.row_id, SUP.target, SUP.coder_x, SUP.coder_y, SUP.code_x, SUP.code_y):
@@ -134,8 +134,8 @@ U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
 assert len(U) == 15000 and not ((U.row_id.isin(extra_ids)) & ((U.coder1 == "Josh") | (U.coder2 == "Josh"))).any()
 cu = U[U.row_id.isin(carried_ids) & U.target.eq("russia")]
 josh_codes = [(a if c1 == "Josh" else b) for c1, a, b in zip(cu.coder1, cu.code_1, cu.code_2)]
-assert josh_codes == [P.at[r, "stance_russia"] for r in cu.row_id], "carried codes not read back by 17"
-p = run(S18, R); assert p.returncode == 0, p.stdout[-1500:] + p.stderr[-2000:]
+assert josh_codes == [P.at[r, "stance_russia"] for r in cu.row_id], "carried codes not read back by 24"
+p = run(S25, R); assert p.returncode == 0, p.stdout[-1500:] + p.stderr[-2000:]
 rep = pd.read_csv(f"{R}/coder_review/icr/icr_report.csv")
 num = {c: i for i, c in enumerate(["positive", "neutral", "negative", "unmentioned", "uncodable"])}
 for fam in ("russia", "ukraine"):
@@ -145,5 +145,5 @@ for fam in ("russia", "ukraine"):
     ours = rep[(rep.scope == "supplementary_student_pairs") & (rep.target == fam)].iloc[0]
     assert abs(ours.alpha - ref) < 1e-9 and ours.n_units == len(sub), (fam, ours.alpha, ref)
     assert len(rep[(rep.scope == "student_student_combined") & (rep.target == fam)]) == 1
-print(f"[5] 17 made {len(SUP)} extra student-student pairs (never final labels); 18 alpha matches the krippendorff package")
+print(f"[5] 24 made {len(SUP)} extra student-student pairs (never final labels); 25 alpha matches the krippendorff package")
 print("ALL TESTS PASSED")
