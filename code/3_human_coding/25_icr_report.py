@@ -25,6 +25,7 @@
 # Test: tests/test_24_25_adjudication_icr.py
 ###############################################################################
 import sys, os
+if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")
 import numpy as np, pandas as pd
 
 ROOT = sys.argv[1]

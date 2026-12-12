@@ -276,6 +276,10 @@ assert rn.loc[rn.scope == "gate", "n_units"].iloc[0] == rep0.loc[rep0.scope == "
 Ub = U0.copy(); Ub.loc[Ub.row_id == one, "grp"] = ""
 p_, _ = run25("grp_blank", Ub); assert p_.returncode != 0 and "blank grp" in p_.stderr, p_.stderr[-800:]
 print("[4b] headline and gate rows unchanged with supp_dev / top-up units; stratum 'NA' kept; blank grp stops 25")
+# review Dec 12 (F7): 25 refuses python -O (its safety checks are asserts)
+p_ = subprocess.run([sys.executable, "-O", S25, R], capture_output=True, text=True)
+assert p_.returncode != 0 and "without -O" in p_.stderr, "25 must refuse python -O"
+print("[4c] 25 refuses python -O")
 
 # ---- 5. negative tests ----------------------------------------------------------------------------
 rel = f"coder_materials/Emily/week_02_due_2026-12-04.xlsx"
