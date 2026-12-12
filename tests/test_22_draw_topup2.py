@@ -8,4 +8,8 @@ assert os.path.exists(S22), "22_draw_topup2.py placeholder is missing"
 p = subprocess.run([sys.executable, S22], capture_output=True, text=True)
 assert p.returncode != 0 and "planned step" in p.stderr, (p.returncode, p.stderr[-500:])
 print("[1] 22 placeholder exists and refuses to run")
+# review Dec 12 (F10): the placeholder records the requirement that 22 reads the "main" sheet by name and asserts it exists
+doc = open(S22).read().split('"""')[1]
+assert 'assert "main"' in doc and "sheet 0" in doc, "22 docstring lacks the 'main' sheet requirement"
+print("[2] 22 docstring records the 'main' sheet requirement")
 print("ALL TESTS PASSED")
