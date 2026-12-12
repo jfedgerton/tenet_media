@@ -236,6 +236,37 @@ assert os.path.exists(f"{R}/coder_review/icr/icr_summary.md")
 print(f"[4] 25 alpha equals the krippendorff package for russia, ukraine, placebo and the gate "
       f"(russia {rep[(rep.scope=='overall')&(rep.target=='russia')].alpha.iloc[0]:.3f}); CIs bracket alpha")
 
+# ---- 4b. review Dec 12 (F3): 25's own RNG per breakdown, literal "NA" read, blank grp stops 25 ----------
+def run25(tag, df, *flags):
+    root = f"{W}/r25_{tag}"; os.makedirs(f"{root}/coder_review/adjudication")
+    df.to_csv(f"{root}/coder_review/adjudication/adjudicated_final.csv", index=False)
+    p = subprocess.run([sys.executable, *flags, S25, root], capture_output=True, text=True)
+    rp = pd.read_csv(f"{root}/coder_review/icr/icr_report.csv", keep_default_na=False, na_values=[""]) if p.returncode == 0 else None
+    return p, rp
+U0 = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv", keep_default_na=False, na_values=[""])
+rep0 = pd.read_csv(f"{R}/coder_review/icr/icr_report.csv", keep_default_na=False, na_values=[""])
+HEAD = ["overall", "placebo_entity", "stratum", "pair", "gate", "gate_stratum", "gate_pair"]
+# (a) adding supp_dev and top-up units (new row_ids) must leave every headline and gate row unchanged
+ext = U0[(U0.block == "main") & U0.status.isin(["agreed", "disagree"])].head(120).copy()
+ext["row_id"] = ["x_" + r for r in ext.row_id]; ext["set"] = ["supp_dev"] * 60 + ["topup"] * 60
+p_, rx = run25("supp_topup", pd.concat([U0, ext], ignore_index=True)); assert p_.returncode == 0, p_.stderr[-1500:]
+assert {"supp_dev", "topup"} <= set(rx.scope), "supp_dev / top-up scopes not reported"
+a_ = rep0[rep0.scope.isin(HEAD)].reset_index(drop=True); b_ = rx[rx.scope.isin(HEAD)].reset_index(drop=True)
+assert a_[["scope", "group", "target"]].equals(b_[["scope", "group", "target"]]), "headline rows differ in labels"
+for c_ in ["n_units", "alpha", "ci_lo", "ci_hi"]:
+    assert ((a_[c_] == b_[c_]) | (a_[c_].isna() & b_[c_].isna())).all(), f"headline/gate {c_} changed when supp_dev / top-up units were added"
+# (b) a main stratum literally named "NA" stays a stratum (not read as missing)
+unc = set(U0.row_id[(U0.code_1 == "uncodable") | (U0.code_2 == "uncodable")])
+one = [r for r in U0.loc[U0.block == "main", "row_id"] if r not in unc][0]
+Un = U0.copy(); Un.loc[Un.row_id == one, "grp"] = "NA"
+p_, rn = run25("grp_NA", Un); assert p_.returncode == 0, p_.stderr[-1500:]
+assert "NA" in set(rn.loc[rn.scope == "stratum", "group"]) and "NA" in set(rn.loc[rn.scope == "gate_stratum", "group"]), "stratum 'NA' lost"
+assert rn.loc[rn.scope == "gate", "n_units"].iloc[0] == rep0.loc[rep0.scope == "gate", "n_units"].iloc[0], "gate lost the 'NA' sentence"
+# (c) a blank grp on a main unit stops 25
+Ub = U0.copy(); Ub.loc[Ub.row_id == one, "grp"] = ""
+p_, _ = run25("grp_blank", Ub); assert p_.returncode != 0 and "blank grp" in p_.stderr, p_.stderr[-800:]
+print("[4b] headline and gate rows unchanged with supp_dev / top-up units; stratum 'NA' kept; blank grp stops 25")
+
 # ---- 5. negative tests ----------------------------------------------------------------------------
 rel = f"coder_materials/Emily/week_02_due_2026-12-04.xlsx"
 keep = open(f"{R}/{rel}", "rb").read()
