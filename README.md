@@ -94,7 +94,7 @@ Run order in 3_human_coding: 10 → 26 in number order. 10–16 built the design
 | 31 | `31_gate_infer.py` | Gate over full one-sentence corpus | planned |
 | 32 | `32_stance_train.py` | Train 4-class stance × 2 targets (twitter-roberta, seed 123) | planned |
 | 33 | `33_stance_infer.py` | Stance over gate-passing sentences | planned |
-| 34 | `34_merge_predictions.py` | Writes `data/windows/one_sentence/corpus_with_topics.parquet` (read by 40, 42, 43, 56, 61, 71) and the sentence-level label file for 40/56/71, keyed by a unique `uid`. Also repoints 27/28/41 to the windowed topic model and 46 to `uid`. Contract in the script header | planned |
+| 34 | `34_merge_predictions.py` | Writes `data/windows/one_sentence/corpus_with_topics.parquet` (read by 40, 42, 43, 56, 61, 71) and the sentence-level label file for 40/56/71, keyed by a unique `uid`. Also repoints 42/43/61 to the windowed topic model and 71 to `uid`. Contract in the script header | planned |
 | **5_analysis** | | | |
 | 40 | `40_build_panels.py` | Show × month stance/volume panels + audience | re-run |
 | 41 | `41_main_h1h3.R` | Main H1/H2/H3 (FE, matched FE, TWFE, SCM) | re-run |

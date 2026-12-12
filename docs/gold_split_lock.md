@@ -1,4 +1,4 @@
-# Gold split lock (step 22), Dec 3, 2026
+# Gold split lock (step 19), Dec 3, 2026
 
 - File: `coder_review/_admin/gold_split_v1.csv` (Dropbox). 1,856 gold rows: 400 dev, 1,456 sealed.
 - sha256: `b6895b2e358bb87f7dec3210e7d59e94e82085dc0f5c950eb163eb60d43089f4`

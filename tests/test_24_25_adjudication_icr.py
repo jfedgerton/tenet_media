@@ -9,7 +9,7 @@
 #    and come back filled in week_02; the A1 row (uncodable in Week-1) gets a different code in week_02.
 # 3. Check 24 independently: unit counts, disagreements, Week-1-first rule, blind sheet and key,
 #    decisions kept on re-run, raw-code change clears a decision, rule required, Jon sample drawn once.
-# 4. Check 18: alpha for every family and the gate equals the published `krippendorff` package
+# 4. Check 25: alpha for every family and the gate equals the published `krippendorff` package
 #    computed straight from the coded files; CI brackets alpha.
 # 5. Negative tests: a code from an unassigned coder and a missing file must make 24 fail.
 import sys, os, subprocess, tempfile, glob, shutil, hashlib
@@ -20,7 +20,7 @@ S24 = os.path.join(HERE, "..", "code", "3_human_coding", "24_build_adjudication.
 S25 = os.path.join(HERE, "..", "code", "3_human_coding", "25_icr_report.py")
 PARENT = sys.argv[1] if len(sys.argv) > 1 else None
 if PARENT: os.makedirs(PARENT, exist_ok=True)
-W = tempfile.mkdtemp(prefix="test1718_", dir=PARENT)
+W = tempfile.mkdtemp(prefix="test2425_", dir=PARENT)
 print("workdir", W)
 
 # ---- 1. fake tree + release --------------------------------------------------------

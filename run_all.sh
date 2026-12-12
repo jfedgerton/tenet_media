@@ -1,5 +1,5 @@
 #!/bin/bash
-# run_all.sh -- the Tenet Media pipeline in run order (steps 01-49).
+# run_all.sh -- the Tenet Media pipeline in run order (steps 01-74).
 #
 #   ./run_all.sh                 print every command (dry run, the default)
 #   ./run_all.sh --stage 5       print stage 5 only
@@ -80,7 +80,7 @@ if want 6; then echo "== 6_robustness =="
   do_cmd Rscript code/6_robustness/51_grid_summary.R
   do_cmd Rscript code/6_robustness/52_relabel_sweep.R
   do_cmd Rscript code/6_robustness/53_label_noise.R
-  planned 34_error_propagation
+  planned 54_error_propagation
   do_cmd Rscript code/6_robustness/55_power_analysis.R
   do_cmd python code/6_robustness/56_loso_panel.py
   do_cmd Rscript code/6_robustness/57_loso_models.R
