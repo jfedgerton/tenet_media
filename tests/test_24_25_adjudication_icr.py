@@ -167,6 +167,16 @@ JK = pd.read_csv(f"{R}/coder_review/_admin/jon_audit_key.csv")
 assert list(JK.jon_id) == list(J.jon_id) and JK.row_id.is_unique, "key must map jon_id -> row_id in file order"
 J["row_id"] = J.jon_id.map(JK.set_index("jon_id").row_id)
 assert (M.loc[J.row_id, "block"] == "main").all(), "placebo row in Jon's sample"
+# review Dec 12 (F1): each Jon row shows the show, date and sentence of the key's row_id, read straight from the coded files
+txt = {}
+for c_, rel_, sh_ in files:
+    if sh_ != "main": continue
+    d_ = pd.read_excel(f"{R}/{rel_}", sheet_name="main")
+    for r_, s_, w_, t_ in zip(d_.row_id, d_.show, d_.date, d_.sentence):
+        txt.setdefault(r_, set()).add((str(s_), str(w_)[:10], str(t_)))
+assert all(len(v) == 1 for v in txt.values()), "coded files disagree on a row's text"
+for jid, r_, s_, w_, t_ in zip(J.jon_id, J.row_id, J.show, J.date, J.sentence):
+    assert (str(s_), str(w_)[:10], str(t_)) == next(iter(txt[r_])), f"Jon row {jid} does not show the text of key row {r_}"
 assert JK[["final_russia", "final_ukraine"]].notna().all().all()
 U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
 named = J.sentence.str.contains("Putin and Kyiv")

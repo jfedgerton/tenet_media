@@ -460,6 +460,14 @@ else:
     assert_outside_cm(JON); assert_outside_cm(JON_KEY); assert_outside_cm(JON_MARK)
     with open(JON_KEY, "x") as fh: keyc.to_csv(fh, index=False)
     with open(JON, "xb") as fh: J.to_excel(fh, index=False, sheet_name="main")
+    # Code review Dec 12 (F1): re-read both written files; every Jon row must show the show, date and sentence
+    # of the key's row_id (from the coded files), else stop before the marker is written.
+    JK2 = pd.read_csv(JON_KEY, keep_default_na=False)
+    J2 = pd.read_excel(JON, sheet_name="main")
+    assert list(JK2.jon_id) == list(J2.jon_id) and list(JK2.row_id) == list(S.row_id), "Jon key and Jon file differ in jon_id order"
+    for jid, r, sh2, dt2, se2 in zip(J2.jon_id, JK2.row_id, J2.show, J2.date, J2.sentence):
+        assert (str(sh2), str(dt2)[:10], str(se2)) == (str(ctx[r]["show"]), str(ctx[r]["date"]), str(ctx[r]["sentence"])), \
+            f"Jon file row {jid} does not show the text of key row {r}"
     import hashlib
     with open(JON_MARK, "x") as fh:
         for p in [JON_KEY, JON]:
