@@ -181,6 +181,7 @@ assert JK[["final_russia", "final_ukraine"]].notna().all().all()
 U = pd.read_csv(f"{R}/coder_review/adjudication/adjudicated_final.csv")
 named = J.sentence.str.contains("Putin and Kyiv")
 assert named.sum() == 150 and (~named).sum() == 50, named.sum()
+assert named.iloc[:150].nunique() == 2, "jon_001-150 are all one stratum: jon_id order leaks the stratum (file not shuffled)"   # review Dec 12 (F2)
 assert (JK.set_index("row_id").loc[J.row_id[named], "kw_stratum"] == "named").all()
 mainrows = sorted(U.loc[U.block == "main", "row_id"].unique())          # all complete in this test
 n_named = sum(int(r[-4:]) % 3 == 0 for r in mainrows)
