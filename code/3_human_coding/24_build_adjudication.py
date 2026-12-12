@@ -38,6 +38,12 @@
 #     sentence and context only; codes and decisions go to _admin/jon_audit_key.csv.
 # Updated Dec 9, 2026 (decided Dec 4): Jon's sample = 200 main gold sentences, 150 that name Russia or Ukraine
 #   by the keyword rule and 50 that name neither; inclusion probabilities in the key; no hints column.
+# Updated Dec 11-12, 2026 (code reviews): Jon's file carries an opaque jon_id (jon_001-jon_200, in shuffled order),
+#   never the row_id; the jon_id -> row_id map is only in _admin/jon_audit_key.csv. The draw also writes
+#   _admin/jon_audit_drawn.sha256 (sha256 of the key and of Jon's file at draw time). If any of the three files exists,
+#   all three must exist and the key must match its hash in the marker (Jon's file is not checked: he may code in it in
+#   place); 24 never redraws. Before writing the marker, 24 re-reads both files and checks every Jon row shows the
+#   show, date and sentence of its key row.
 #
 # Updated Dec 9, 2026 for the pro-Ukraine top-up (21 v2, 23): uses assignment_master_v4.csv when it exists; each
 #   student's coder_materials/<s>/topup_ua_01_due_*.xlsx is read (required with v4); top-up units get set "topup" and
@@ -49,7 +55,8 @@
 #        coder_review/_admin/gold_split_v1.csv and supp_dev_josh_v1.csv (if present)
 # Writes coder_review/adjudication/{adjudication_sheet.xlsx, adjudicated_final.csv, codes_raw_long.csv, supplementary_pairs.csv,
 #        problems.csv, jon_audit_sample.xlsx (when complete), build_log.txt}
-#        coder_review/_admin/adjudication_key.csv, coder_review/_admin/jon_audit_key.csv (with Jon's sample)
+#        coder_review/_admin/adjudication_key.csv, coder_review/_admin/jon_audit_key.csv (with Jon's sample),
+#        coder_review/_admin/jon_audit_drawn.sha256 (draw marker, written once with Jon's sample)
 # Never writes inside coder_materials.
 # Test: tests/test_24_25_adjudication_icr.py
 ###############################################################################

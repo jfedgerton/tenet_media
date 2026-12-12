@@ -41,7 +41,7 @@ flowchart TD
 | 21 | `21_draw_ua_topup.py` | master v3, gold split, coded files | `ua_topup_v2.csv` (300 rows, 65 dev / 235 sealed) | locked (Dec 9) |
 | 22 | `22_draw_topup2.py` | master v3, 21 output, coded files | ~80 funded-post rows + 44 Week-1 blanks, inclusion probabilities | **next** (to build) |
 | 23 | `23_build_ua_topup_files.py` | 21 + 22 outputs | top-up coder files (staged), master v5 | to rebuild for 21 + 22; then release |
-| 24 | `24_build_adjudication.py` | every coder file, master, split | `adjudication_sheet.xlsx`, `adjudicated_final.csv`, Jon's blind 200 | re-run whenever codes arrive |
+| 24 | `24_build_adjudication.py` | every coder file, master, split | `adjudication_sheet.xlsx`, `adjudicated_final.csv`, Jon's blind 200 (opaque `jon_id`; map in `_admin/jon_audit_key.csv`; draw marker `_admin/jon_audit_drawn.sha256`, never redrawn) | re-run whenever codes arrive |
 | 25 | `25_icr_report.py` | 24 output | Krippendorff's α tables | re-run after 24 |
 | 26 | `26_lock_gold.py` | 24 output | frozen gold labels | planned |
 
