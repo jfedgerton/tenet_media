@@ -86,6 +86,9 @@ assert C.code_1.isin(CODES).all() and C.code_2.isin(CODES).all(), "unexpected co
 # Dec 3 gold design: the headline scope is the gold set (or the whole design for a v2 run); the
 # supplementary development pairs (step 20) are reported separately; on-hold pairs are left out.
 if "set" in C.columns:
+    # code review Dec 12 (F8): a blank or unknown set would silently drop the unit out of every scope
+    ok = C.set.isin(["gold", "design", "supp_dev", "topup", "on_hold"])
+    assert ok.all(), f"unknown set on {int((~ok).sum())} complete units: {C.set[~ok].astype(str).unique()[:5].tolist()}"
     SD = C[C.set == "supp_dev"].copy()
     TP = C[C.set == "topup"].copy()                       # pro-Ukraine top-up (21/23), reported separately
     C = C[C.set.isin(["gold", "design"])].copy()

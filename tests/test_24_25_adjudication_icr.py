@@ -280,6 +280,10 @@ print("[4b] headline and gate rows unchanged with supp_dev / top-up units; strat
 p_ = subprocess.run([sys.executable, "-O", S25, R], capture_output=True, text=True)
 assert p_.returncode != 0 and "without -O" in p_.stderr, "25 must refuse python -O"
 print("[4c] 25 refuses python -O")
+# review Dec 12 (F8): a complete unit with a blank or unknown set stops 25 (it would drop out of every scope)
+Us = U0.copy(); Us.loc[Us.row_id == one, "set"] = ""
+p_, _ = run25("set_blank", Us); assert p_.returncode != 0 and "unknown set" in p_.stderr, p_.stderr[-800:]
+print("[4d] blank set stops 25")
 
 # ---- 5. negative tests ----------------------------------------------------------------------------
 rel = f"coder_materials/Emily/week_02_due_2026-12-04.xlsx"
