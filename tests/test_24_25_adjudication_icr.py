@@ -214,6 +214,16 @@ p_ = run(S24); open(KP, "wb").write(kb_)
 assert p_.returncode != 0 and "jon_audit_drawn.sha256" in p_.stderr, "an edited Jon key must stop 24"
 assert run(S24).returncode == 0, "restored key and marker must pass"
 # end F4
+# review round 2 (R1-N2): a marker line that is not "<64 hex chars>  <name>" stops 24 with its own message;
+# CRLF line ends and an upper-case hash pass the format check (the upper-case hash then stops at the hash comparison, as before)
+for bad_ in [mb_.replace(b"  ", b" "), mb_.replace(b"  ", b"\t"), mb_ + b"\n"]:
+    open(MARK, "wb").write(bad_); p_ = run(S24); open(MARK, "wb").write(mb_)
+    assert p_.returncode != 0 and "malformed line" in p_.stderr, p_.stderr[-800:]
+open(MARK, "wb").write(mb_.replace(b"\n", b"\r\n")); p_ = run(S24); open(MARK, "wb").write(mb_)
+assert p_.returncode == 0, "a marker with CRLF line ends must pass: " + p_.stderr[-800:]
+up_ = b"".join(l[:64].upper() + l[64:] for l in mb_.splitlines(keepends=True))
+open(MARK, "wb").write(up_); p_ = run(S24); open(MARK, "wb").write(mb_)
+assert p_.returncode != 0 and "malformed line" not in p_.stderr and "differs from the sha256" in p_.stderr, p_.stderr[-800:]
 kb = open(f"{R}/coder_review/_admin/jon_audit_key.csv").read(); os.remove(f"{R}/coder_review/_admin/jon_audit_key.csv")
 p_ = run(S24); assert p_.returncode != 0 and "never redraw" in p_.stderr, "missing Jon key must stop 24"
 open(f"{R}/coder_review/_admin/jon_audit_key.csv", "w").write(kb)

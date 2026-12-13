@@ -60,7 +60,7 @@
 # Never writes inside coder_materials.
 # Test: tests/test_24_25_adjudication_icr.py
 ###############################################################################
-import sys, os, glob, hashlib
+import sys, os, glob, hashlib, re
 if not __debug__: raise SystemExit("run without -O: every safety check in this script is an assert")
 import numpy as np, pandas as pd, openpyxl
 from openpyxl.styles import PatternFill, Font, Alignment
@@ -428,6 +428,9 @@ if os.path.exists(JON) or os.path.exists(JON_KEY) or os.path.exists(JON_MARK):
     # checked, because Jon may code in it in place.
     mark = {}
     for line in open(JON_MARK).read().splitlines():
+        # Review round 2 (R1-N2): each line is "<64 hex chars>  <file name>" (as 24 writes it)
+        assert re.fullmatch(r"[0-9a-fA-F]{64}  \S+", line), \
+            f"jon_audit_drawn.sha256 has a malformed line {line!r} (expected 64 hex chars, two spaces, file name): never redraw; restore the marker"
         h, name = line.split("  ")
         mark[name] = h
     assert mark.get(os.path.basename(JON_KEY)) == hashlib.sha256(open(JON_KEY, "rb").read()).hexdigest(), \
