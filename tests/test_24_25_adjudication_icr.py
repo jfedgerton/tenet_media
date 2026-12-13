@@ -166,6 +166,24 @@ open(f"{MUT}/24_build_adjudication.py", "w").write(src_.replace(old_, "        J
 p_ = run(f"{MUT}/24_build_adjudication.py")
 assert p_.returncode != 0 and "does not show the text of key row" in p_.stderr, p_.stderr[-800:]
 assert not any(os.path.exists(f) for f in JONFILES), f"a failed alignment check left Jon files on disk: {[f for f in JONFILES if os.path.exists(f)]}"
+# review round 2 (R1-N3): 24's own re-read guard (F1). The shipped 24 runs with a to_excel that rotates the sentence column of
+# Jon's file as it is written, so the in-memory check passes but the file on disk is wrong: 24 must stop before the marker and
+# say to delete key + sample by hand. Then delete them as told; the real draw below must work.
+WRAP = f"{W}/run24_bad_write.py"
+open(WRAP, "w").write(f"""import sys, runpy, pandas as pd
+_orig = pd.DataFrame.to_excel
+def _bad(self, *a, **k):
+    if "jon_id" in self.columns:
+        self = self.copy(); self["sentence"] = self.sentence.tolist()[1:] + self.sentence.tolist()[:1]
+    return _orig(self, *a, **k)
+pd.DataFrame.to_excel = _bad
+sys.argv = [{os.path.abspath(S24)!r}, {R!r}]
+runpy.run_path({os.path.abspath(S24)!r}, run_name="__main__")
+""")
+p_ = subprocess.run([sys.executable, WRAP], capture_output=True, text=True)
+assert p_.returncode != 0 and "after writing; no marker written" in p_.stderr and "by hand" in p_.stderr, p_.stderr[-800:]
+assert os.path.exists(JONFILES[0]) and os.path.exists(JONFILES[1]) and not os.path.exists(JONFILES[2]), "24's re-read guard must stop before the marker"
+os.remove(JONFILES[0]); os.remove(JONFILES[1])
 assert run(S24).returncode == 0
 J = pd.read_excel(JON, sheet_name="main")
 assert J.jon_id.is_unique and len(J) == 200, len(J)
@@ -224,6 +242,16 @@ assert p_.returncode == 0, "a marker with CRLF line ends must pass: " + p_.stder
 up_ = b"".join(l[:64].upper() + l[64:] for l in mb_.splitlines(keepends=True))
 open(MARK, "wb").write(up_); p_ = run(S24); open(MARK, "wb").write(mb_)
 assert p_.returncode != 0 and "malformed line" not in p_.stderr and "differs from the sha256" in p_.stderr, p_.stderr[-800:]
+# review round 2 (R1-N3): Jon codes in his workbook in place; 24 must still run and must leave his file as he saved it
+jb0 = open(JON, "rb").read()
+wb = openpyxl.load_workbook(JON); ws = wb["main"]; hdr = [c.value for c in ws[1]]
+for i in range(2, 12):
+    ws.cell(row=i, column=hdr.index("stance_russia") + 1, value="neutral"); ws.cell(row=i, column=hdr.index("stance_ukraine") + 1, value="unmentioned")
+ws.cell(row=2, column=hdr.index("notes") + 1, value="coded by Jon"); wb.save(JON)
+jb1 = open(JON, "rb").read(); assert jb1 != jb0, "test did not change Jon's workbook"
+p_ = run(S24); jb2 = open(JON, "rb").read(); open(JON, "wb").write(jb0)
+assert p_.returncode == 0, "Jon coding in his workbook in place must not stop 24: " + p_.stderr[-800:]
+assert jb2 == jb1, "24 changed Jon's workbook"
 kb = open(f"{R}/coder_review/_admin/jon_audit_key.csv").read(); os.remove(f"{R}/coder_review/_admin/jon_audit_key.csv")
 p_ = run(S24); assert p_.returncode != 0 and "never redraw" in p_.stderr, "missing Jon key must stop 24"
 open(f"{R}/coder_review/_admin/jon_audit_key.csv", "w").write(kb)
