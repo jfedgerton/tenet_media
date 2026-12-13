@@ -51,7 +51,8 @@ if want 3; then echo "== 3_human_coding (full step-by-step guide: docs/WORKFLOW_
   echo "  [gold, Dec 3, outputs locked]    17_build_gold_second_coding 18_release_gold 19_lock_gold_split 20_ingest_josh_supp"
   echo "    re-check: python code/3_human_coding/17_build_gold_second_coding.py <copy of inputs> <tmp out>  (must match released files)"
   echo "  [top-up, Dec 9, draw locked]     21_draw_ua_topup"
-  planned 22_draw_topup2
+  echo "  [top-up 2] on Roar: sbatch code/slurm/22_extract_funded_post_frame.sbatch; copy the frame + .sha256 to coder_review/_admin/"
+  echo "  python code/3_human_coding/22_draw_topup2.py <podcast_analysis>   (run once)"
   echo "  [top-up, staged, not released]   23_build_ua_topup_files"
   echo "  # 24 and 25 re-run whenever new codes arrive, in the Dropbox podcast_analysis folder:"
   echo "  python code/3_human_coding/24_build_adjudication.py <podcast_analysis>"
