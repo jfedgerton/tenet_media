@@ -157,6 +157,15 @@ assert "final_code_without_rule" in set(pd.read_csv(f"{R}/coder_review/adjudicat
 JON = f"{R}/coder_review/adjudication/jon_audit_sample.xlsx"
 assert not os.path.exists(JON), "Jon sample drawn while a row was pending"
 wb = openpyxl.load_workbook(SH); ws = wb["main"]; ws.cell(row=2, column=[c.value for c in ws[1]].index("rule") + 1, value="Other (see notes)"); wb.save(SH)
+# review round 2 (R1-N1): a copy of 24 that builds Jon's text from the wrong rows must stop before writing either Jon file
+JONFILES = [JON, f"{R}/coder_review/_admin/jon_audit_key.csv", f"{R}/coder_review/_admin/jon_audit_drawn.sha256"]
+MUT = f"{W}/mut24_misaligned"; shutil.copytree(os.path.dirname(os.path.abspath(S24)), MUT)
+src_ = open(f"{MUT}/24_build_adjudication.py").read(); old_ = "        J[k2] = [ctx[r][k2] for r in S.row_id]"
+assert src_.count(old_) == 1, "R1-N1 test: the line that builds Jon's text was not found once in 24"
+open(f"{MUT}/24_build_adjudication.py", "w").write(src_.replace(old_, "        J[k2] = [ctx[r][k2] for r in S.row_id.tolist()[1:] + S.row_id.tolist()[:1]]"))
+p_ = run(f"{MUT}/24_build_adjudication.py")
+assert p_.returncode != 0 and "does not show the text of key row" in p_.stderr, p_.stderr[-800:]
+assert not any(os.path.exists(f) for f in JONFILES), f"a failed alignment check left Jon files on disk: {[f for f in JONFILES if os.path.exists(f)]}"
 assert run(S24).returncode == 0
 J = pd.read_excel(JON, sheet_name="main")
 assert J.jon_id.is_unique and len(J) == 200, len(J)

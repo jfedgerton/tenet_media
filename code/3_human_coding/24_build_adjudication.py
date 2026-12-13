@@ -42,8 +42,8 @@
 #   never the row_id; the jon_id -> row_id map is only in _admin/jon_audit_key.csv. The draw also writes
 #   _admin/jon_audit_drawn.sha256 (sha256 of the key and of Jon's file at draw time). If any of the three files exists,
 #   all three must exist and the key must match its hash in the marker (Jon's file is not checked: he may code in it in
-#   place); 24 never redraws. Before writing the marker, 24 re-reads both files and checks every Jon row shows the
-#   show, date and sentence of its key row.
+#   place); 24 never redraws. Before writing either file, 24 checks every Jon row shows the show, date and sentence of
+#   its key row; before writing the marker, it re-reads both files and checks the same again.
 #
 # Updated Dec 9, 2026 for the pro-Ukraine top-up (21 v2, 23): uses assignment_master_v4.csv when it exists; each
 #   student's coder_materials/<s>/topup_ua_01_due_*.xlsx is read (required with v4); top-up units get set "topup" and
@@ -472,17 +472,23 @@ else:
     assert J.jon_id.is_unique and len(J) == sum(take.values()) and list(J.jon_id) == list(keyc.jon_id)
     assert keyc.row_id.is_unique and set(keyc.row_id) == set(pick)
     assert not set(J.columns) & {"row_id", "hints", "final_code", "code_A", "code_B", "rule", "kw_stratum", "p_incl"}
+    # Review round 2 (R1-N1): the same alignment check on the two objects about to be written, before either file
+    # exists, so a failed check leaves nothing on disk.
+    for jid, r, sh2, dt2, se2 in zip(J.jon_id, keyc.row_id, J.show, J.date, J.sentence):
+        assert (str(sh2), str(dt2)[:10], str(se2)) == (str(ctx[r]["show"]), str(ctx[r]["date"]), str(ctx[r]["sentence"])), \
+            f"Jon file row {jid} does not show the text of key row {r} (checked before writing; no Jon file written)"
     assert_outside_cm(JON); assert_outside_cm(JON_KEY); assert_outside_cm(JON_MARK)
     with open(JON_KEY, "x") as fh: keyc.to_csv(fh, index=False)
     with open(JON, "xb") as fh: J.to_excel(fh, index=False, sheet_name="main")
     # Code review Dec 12 (F1): re-read both written files; every Jon row must show the show, date and sentence
-    # of the key's row_id (from the coded files), else stop before the marker is written.
+    # of the key's row_id (from the coded files), else stop before the marker is written (second guard).
     JK2 = pd.read_csv(JON_KEY, keep_default_na=False)
     J2 = pd.read_excel(JON, sheet_name="main")
-    assert list(JK2.jon_id) == list(J2.jon_id) and list(JK2.row_id) == list(S.row_id), "Jon key and Jon file differ in jon_id order"
+    assert list(JK2.jon_id) == list(J2.jon_id) and list(JK2.row_id) == list(S.row_id), \
+        "Jon key and Jon file differ in jon_id order after writing; no marker written. Delete _admin/jon_audit_key.csv and adjudication/jon_audit_sample.xlsx by hand and re-run 24"
     for jid, r, sh2, dt2, se2 in zip(J2.jon_id, JK2.row_id, J2.show, J2.date, J2.sentence):
         assert (str(sh2), str(dt2)[:10], str(se2)) == (str(ctx[r]["show"]), str(ctx[r]["date"]), str(ctx[r]["sentence"])), \
-            f"Jon file row {jid} does not show the text of key row {r}"
+            f"Jon file row {jid} does not show the text of key row {r} after writing; no marker written. Delete _admin/jon_audit_key.csv and adjudication/jon_audit_sample.xlsx by hand and re-run 24"
     import hashlib
     with open(JON_MARK, "x") as fh:
         for p in [JON_KEY, JON]:
