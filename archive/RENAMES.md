@@ -164,3 +164,5 @@ Human coding needed more than 10–19, so every step after 16 got a clean number
 | `tests/test_19f_draw_ua_topup.py` | `tests/test_21_draw_ua_topup.py` |
 | `tests/test_19g_build_ua_topup_files.py` | `tests/test_23_build_ua_topup_files.py` |
 | `tests/test_17_18_adjudication_icr.py` | `tests/test_24_25_adjudication_icr.py` |
+
+| `code/3_human_coding/23_build_ua_topup_files.py` | `code/3_human_coding/23_build_round2_files.py` (Dec 28: rebuilt for Pam leaving; Dec 9 build never released) |

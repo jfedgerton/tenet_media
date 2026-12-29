@@ -40,7 +40,7 @@ flowchart TD
 | 20 | `20_ingest_josh_supp.py` | Josh's offline file | `supp_dev_josh_v1.csv` (274 practice rows), Jared's SUPP file | locked (Dec 3) |
 | 21 | `21_draw_ua_topup.py` | master v3, gold split, coded files | `ua_topup_v2.csv` (300 rows, 65 dev / 235 sealed) | locked (Dec 9) |
 | 22 | Roar: `admin/extract_funded_post_frame.py` (job `slurm/22_extract_funded_post_frame.sbatch`); then `22_draw_topup2.py` | corpus (Roar); then frame + .sha256, master v3, gold split, top-up 1, supp, Week-1 files | `topup2_v1.csv` (80 funded-post rows, p = 80/pool; Week-1 blanks, p = 1), `topup2_fp_pool_v1.csv`, `topup2_v1.sha256` | built Dec 12; run pending |
-| 23 | `23_build_ua_topup_files.py` | 21 + 22 outputs | top-up coder files (staged), master v5 | to rebuild for 21 + 22; then release |
+| 23 | `23_build_round2_files.py` | master v3, 21 output, Pam's blank gold_01, on-hold week files | round-2 files for Emily, Josh, Jared (Pam's gold rows + top-up), master v5 | staged Dec 28; 22 rows to add in a later round |
 | 24 | `24_build_adjudication.py` | every coder file, master, split | `adjudication_sheet.xlsx`, `adjudicated_final.csv`, Jon's blind 200 (opaque `jon_id`; map in `_admin/jon_audit_key.csv`; draw marker `_admin/jon_audit_drawn.sha256`, never redrawn) | re-run whenever codes arrive |
 | 25 | `25_icr_report.py` | 24 output | Krippendorff's α tables | re-run after 24 |
 | 26 | `26_lock_gold.py` | 24 output | frozen gold labels | planned |
