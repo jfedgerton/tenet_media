@@ -50,6 +50,19 @@
 #   their fold from ua_topup_v2.csv. They are adjudicated with the gold rows but are kept out of Jon's sample and
 #   out of the headline ICR scope (step 25 reports them separately).
 #
+# Updated Dec 29, 2026 for round 2 (step 23 v2; Pam left the project Dec 28): uses assignment_master_v5.csv when it
+#   exists (v5 > v4 > v3 > v2). v5 reassigns Pam's 518 blank gold_01 rows (Emily 173, Josh 173, Jared 172) and gives the
+#   300 top-up rows to pairs from Emily, Josh and Jared. New required files with v5: coder_materials/{Emily,Josh}/
+#   gold_02_due_*.xlsx and topup_ua_01_due_*.xlsx, coder_review/Jared/jared_gold_02_due_*.xlsx and
+#   jared_topup_ua_01_due_*.xlsx. Pam has no top-up file with v5 (24 stops if one appears). Pam's blank gold_01 rows are
+#   ignored by the unassigned-blank rule above; her finished codes (Week-1, first-coder gold rows) are kept.
+#   - A student's gold_01_due_2026-12-14_submission.xlsx (Emily saved hers under a new name Dec 22) replaces the original
+#     gold_01 file, which must then be entirely blank and hold the same rows in the same order.
+#   - A round-2 file (gold_02 / topup_ua_01) may share rows with a coder's older files only if the older copies are blank
+#     (Jared's TG_A and old batch files hold blank copies of his round-2 rows). A filled older copy stops 24.
+#   - Old partial files (2b): a code for a row in that student's round-2 file is skipped (counted in the log). Those
+#     rows were not carried over, so they are not checked against the new code.
+#
 # Usage: python3 24_build_adjudication.py <podcast_analysis_root>
 # Reads  coder_materials/<student>/... , coder_review/Jared/... , coder_review/_admin/assignment_master_v3.csv (or v2),
 #        coder_review/_admin/gold_split_v1.csv and supp_dev_josh_v1.csv (if present)
@@ -72,10 +85,13 @@ CM = os.path.join(ROOT, "coder_materials")
 CR = os.path.join(ROOT, "coder_review")
 OUT = os.path.join(CR, "adjudication")
 MASTER_V3 = os.path.join(CR, "_admin", "assignment_master_v3.csv")
-MASTER_V4 = os.path.join(CR, "_admin", "assignment_master_v4.csv")      # v3 + pro-Ukraine top-up pairs (23)
-MASTER = MASTER_V4 if os.path.exists(MASTER_V4) else MASTER_V3 if os.path.exists(MASTER_V3) else os.path.join(CR, "_admin", "assignment_master_v2.csv")
-V3 = MASTER in (MASTER_V3, MASTER_V4)
-V4 = MASTER == MASTER_V4
+MASTER_V4 = os.path.join(CR, "_admin", "assignment_master_v4.csv")      # v3 + pro-Ukraine top-up pairs (never released)
+MASTER_V5 = os.path.join(CR, "_admin", "assignment_master_v5.csv")      # v3 + top-up pairs + Pam's gold reassigned (23, Dec 28)
+MASTER = (MASTER_V5 if os.path.exists(MASTER_V5) else MASTER_V4 if os.path.exists(MASTER_V4)
+          else MASTER_V3 if os.path.exists(MASTER_V3) else os.path.join(CR, "_admin", "assignment_master_v2.csv"))
+V3 = MASTER in (MASTER_V3, MASTER_V4, MASTER_V5)
+V5 = MASTER == MASTER_V5
+V4 = MASTER in (MASTER_V4, MASTER_V5)          # top-up rows in the master
 TOPUP = os.path.join(CR, "_admin", "ua_topup_v2.csv")
 SPLIT = os.path.join(CR, "_admin", "gold_split_v1.csv")
 SUPP = os.path.join(CR, "_admin", "supp_dev_josh_v1.csv")
@@ -104,20 +120,42 @@ for s in ["Emily", "Josh", "Pam"]:
     SOURCES += [(s, week(s, "week_02_due_2026-12-04.xlsx"), "main", True),
                 (s, week(s, "week_03_due_2026-12-11.xlsx"), "main", True),
                 (s, week(s, "week_04_due_2026-12-18.xlsx"), "main", True),
-                (s, week(s, "week_05_due_2027-01-08.xlsx"), "placebo", True),
-                (s, f"coder_materials/{s}/gold_01_due_2026-12-14.xlsx", "main", V3)]
+                (s, week(s, "week_05_due_2027-01-08.xlsx"), "placebo", True)]
+    # Dec 29: a student's renamed submission of gold_01 replaces the original, which must be entirely blank
+    g1 = f"coder_materials/{s}/gold_01_due_2026-12-14.xlsx"
+    g1s = f"coder_materials/{s}/gold_01_due_2026-12-14_submission.xlsx"
+    if os.path.exists(os.path.join(ROOT, g1s)):
+        assert os.path.exists(os.path.join(ROOT, g1)), f"{g1s} exists but the original {g1} does not"
+        o, n = pd.read_excel(os.path.join(ROOT, g1), sheet_name="main"), pd.read_excel(os.path.join(ROOT, g1s), sheet_name="main")
+        assert list(o.row_id) == list(n.row_id), f"{g1s} does not hold the rows of {g1} in the same order"
+        assert o[["stance_russia", "stance_ukraine"]].isna().all().all() and not o.uncodable.map(lambda v: str(v).strip() in ("1", "1.0", "True", "true")).any(), \
+            f"both {g1} and {g1s} are coded: say which one counts"
+        g1 = g1s
+    SOURCES.append((s, g1, "main", V3))
     tu = sorted(glob.glob(os.path.join(ROOT, f"coder_materials/{s}/topup_ua_01_due_*.xlsx")))
     assert len(tu) <= 1, f"several top-up files for {s}: {tu}"
-    if V4: assert tu, f"master v4 in use but {s} has no topup_ua_01 file"
+    if V5 and s == "Pam": assert not tu, f"master v5 in use but Pam has a top-up file: {tu}"
+    elif V4: assert tu, f"master {os.path.basename(MASTER)} in use but {s} has no topup_ua_01 file"
     if tu: SOURCES.append((s, os.path.relpath(tu[0], ROOT), "main", V4))
+    if s != "Pam":
+        g2 = sorted(glob.glob(os.path.join(ROOT, f"coder_materials/{s}/gold_02_due_*.xlsx")))
+        assert len(g2) <= 1, f"several gold_02 files for {s}: {g2}"
+        if V5: assert g2, f"master v5 in use but {s} has no gold_02 file"
+        if g2: SOURCES.append((s, os.path.relpath(g2[0], ROOT), "main", V5))
 SOURCES += [("Jared", "coder_review/Jared/jared_TG_A_complete_week1_pairs.xlsx", "main", True),
             ("Jared", "coder_review/Jared/jared_SUPP_josh_double_code.xlsx", "main", False),   # before the old batches
             ("Jared", "coder_review/Jared/jared_TG_B_union_new.xlsx", "main", False),
             ("Jared", "coder_review/Jared/jared_WB_C1_main.xlsx", "main", False),
             ("Jared", "coder_review/Jared/jared_WB_C2_main.xlsx", "main", False),
             ("Jared", "coder_review/Jared/jared_WB_D_placebo.xlsx", "placebo", False)]
+for pat in ["jared_gold_02_due_*.xlsx", "jared_topup_ua_01_due_*.xlsx"]:       # round 2 (v5), after Jared's older files
+    f = sorted(glob.glob(os.path.join(ROOT, "coder_review/Jared", pat)))
+    assert len(f) <= 1, f"several {pat} files for Jared: {f}"
+    if V5: assert f, f"master v5 in use but Jared has no {pat} file"
+    if f: SOURCES.append(("Jared", os.path.relpath(f[0], ROOT), "main", V5))
 def kind(rel):
     b = os.path.basename(rel)
+    if re.match(r"(jared_)?(gold_02|topup_ua_01)_due_", b): return "r2"      # round-2 files (v5)
     if b.startswith("jared_SUPP"): return "jsupp"
     if b.startswith(("jared_TG_B", "jared_WB_")): return "jold"           # Jared's on-hold batches (stopped Dec 3)
     return "w1" if b.startswith("week_01") else "off" if "OFFLINE" in b else "w2" if b.startswith("week_02") else "other"
@@ -217,8 +255,18 @@ for (c, f), n in sorted(n_unassigned_blank.items()):
 # Week-1 uncodables, Josh's offline copy of week_02); priority = SOURCES order (Week-1, offline, week_02)
 dup = R.sort_values("prio", kind="stable").drop_duplicates(["coder", "file", "row_id"]).groupby(["coder", "row_id"]).file.apply(list)
 multi = dup[dup.apply(len) > 1]
-bad = multi[~multi.apply(lambda fs: [kind(f) for f in fs] in (["w1", "w2"], ["off", "w2"], ["w1", "off", "w2"], ["jsupp", "jold"]))]
+def multi_ok(fs):
+    k = [kind(f) for f in fs]
+    if k in (["w1", "w2"], ["off", "w2"], ["w1", "off", "w2"], ["jsupp", "jold"]): return True
+    return k[-1] == "r2" and "r2" not in k[:-1]          # Dec 29: one round-2 file, after older (blank) copies
+bad = multi[~multi.apply(multi_ok)]
 assert bad.empty, f"unexpected duplicate rows across files, e.g. {bad.head(3).to_dict()}"
+# a round-2 row may also sit in the coder's older files, but only blank there (else it is ambiguous which code counts)
+r2_keys = {(c, r) for (c, r), fs in multi.items() if kind(fs[-1]) == "r2"}
+in_r2 = pd.Series([(c, r) in r2_keys for c, r in zip(R.coder, R.row_id)], index=R.index, dtype=bool)
+old_r2 = R[in_r2 & ~R.file.map(kind).eq("r2") & R.code.notna()]
+assert old_r2.empty, f"a round-2 row is coded in an older file too: {old_r2[['coder', 'file', 'row_id']].drop_duplicates().head(5).to_dict('records')}"
+say(f"    {len(r2_keys)} round-2 coder-rows also sit (blank) in older files")
 # a SUPP row may also sit in one of Jared's old on-hold batch files, but only blank there (else it is ambiguous)
 old_coded = R[R.file.map(kind).eq("jold") & R.code.notna() & R.row_id.isin(R.row_id[R.file.map(kind).eq("jsupp")])]
 assert old_coded.empty, f"Jared coded a SUPP row in an old batch file too: {old_coded.row_id.unique()[:5]}"
@@ -236,7 +284,8 @@ code_of = {(c, r, t): v for c, r, t, v in zip(filled.coder, filled.row_id, fille
 # A student's old week_02 coded on their own computer (see admin/carryover_old_partial.py). Rows still
 # assigned to that student were carried into the new files and are read there, so they are skipped here.
 # Rows now assigned to another student + Jared become EXTRA student-student pairs for step 25 only.
-extra, n_skip_carried, n_out = [], 0, 0
+extra, n_skip_carried, n_out, n_skip_r2 = [], 0, 0, 0
+r2_rows = {s: set(R.row_id[(R.coder == s) & R.file.map(kind).eq("r2")]) for s in ["Emily", "Josh", "Pam"]}
 for s in ["Emily", "Josh", "Pam"]:
     rel = f"coder_materials/{s}/week_02_OLD_partial.xlsx"
     p = os.path.join(ROOT, rel)
@@ -254,6 +303,8 @@ for s in ["Emily", "Josh", "Pam"]:
             if v is not None and v not in STANCES and not unc:
                 problems.append(dict(kind="invalid_code_extra", coder=s, file=rel, row_id=r, target=tgt, value=v))
             if code is None: continue
+            if r in r2_rows[s]:                         # Dec 29: row is in this student's round-2 file; not carried over
+                n_skip_r2 += 1; continue
             if s in (MI.at[r, "coder1"], MI.at[r, "coder2"]):
                 n_skip_carried += 1
                 cur = code_of.get((s, r, tgt))
@@ -273,7 +324,8 @@ for s, r, tgt, cx in zip(X.coder_x, X.row_id, X.target, X.code_x):
                             coder_x=s, coder_y=c, code_x=cx, code_y=cy))
 SUP = pd.DataFrame(sup, columns=["row_id", "block", "grp", "target", "coder_x", "coder_y", "code_x", "code_y"])
 SUP.to_csv(os.path.join(OUT, "supplementary_pairs.csv"), index=False)
-say(f"[2b] extra codes from old partial files: {len(X)} (skipped {n_skip_carried} carried, {n_out} rows outside the sample); "
+say(f"[2b] extra codes from old partial files: {len(X)} (skipped {n_skip_carried} carried, {n_skip_r2} in a round-2 file, "
+    f"{n_out} rows outside the sample); "
     f"{len(SUP)} complete extra student-student pairs so far")
 
 # ---- 3. compare per (row_id, target) ------------------------------------------
